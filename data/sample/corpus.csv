@@ -1,0 +1,2 @@
+id,source,source_id,received_at,sender,subject,text,url,organization,country,deadline
+demo-001,sample,demo-001,2026-01-10,info@example.org,Beca de demostración,"Convocatoria pública de ejemplo para una beca de posgrado.",https://example.org/beca,Fundación Ejemplo,Colombia,2026-12-31
