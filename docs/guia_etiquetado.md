@@ -52,7 +52,9 @@ Usa `NA` si el texto **no lo dice**. Nunca adivines. «No dice» es una respuest
 - Si hay varias convocatorias en el correo y los valores difieren, usa la **primera** y escribe «varias» en `nota`.
 - La fecha sin año se completa con el año del correo, salvo que el mes ya haya pasado; en ese caso, usa el año siguiente y anota «inferida».
 
-## Etiqueta D: relevancia por perfil (cada integrante, con su propio perfil)
+## Etiqueta D: relevancia por perfil (perfiles reales y sintéticos)
+
+Se guarda en `data/labels/relevancia_<tu_nombre>.csv` con las columnas `perfil_id`, `id_convocatoria`, `elegible`, `interesa`, `etiquetador`, `nota`. Los perfiles están definidos en `data/profiles/` (`perfiles_sinteticos.csv` y `perfiles_reales.csv`; campos y valores en `GUIA_DEL_PROYECTO.md`, sección 6).
 
 Dos etiquetas por convocatoria, **independientes**:
 
@@ -65,7 +67,11 @@ Dos etiquetas por convocatoria, **independientes**:
 - `elegible = no_se_sabe` si lo decisivo está en un enlace, o el texto no permite decidir.
 - `elegible = si` solo si cumple **todo lo que el texto exige**, y lo que exige alcanza para decidir.
 - **No mezcles** las dos: una convocatoria puede ser elegible y no interesarte, o al revés.
-- Cada persona escribe arriba de su pestaña su perfil (carrera, semestre, avance, PAPA, intereses) **antes** de etiquetar, y no lo cambia.
+- Cada perfil se define en `data/profiles/` **antes** de etiquetar, y no se cambia después. Etiqueta siempre como ese perfil, no como tú.
+- **Perfiles reales (R1..R3):** cada integrante etiqueta `elegible` e `interesa` para su propio perfil.
+- **Perfiles sintéticos (S1..S8):** etiqueta **solo `elegible`** y deja `interesa` vacío. Su interés no es real y no se mide.
+- **Lee el texto de la convocatoria para decidir `elegible`.** No uses lo que predice el código ni la fila de la hoja ya mapeada: si lo haces, las reglas se evaluarían a sí mismas.
+- Los sintéticos se etiquetan sobre un **subconjunto común de unas 20 convocatorias** (incluye las de prueba, que se etiquetan una sola vez y no se tocan al desarrollar).
 
 ## Verificación de calidad
 
@@ -79,7 +85,7 @@ Dos etiquetas por convocatoria, **independientes**:
 2. 200 a 250 correos con `tipo`, repartidos entre los tres. Que incluyan al menos 60 convocatorias abiertas y bastante ruido.
 3. 60 a 80 correos de las mismas listas **sin el filtro de palabras clave** (`tipo`), para estimar cuántas convocatorias se le escapan al filtro.
 4. Campos (B) en 60 a 80 convocatorias abiertas.
-5. Etiqueta D: unas 80 convocatorias por persona, mezclando correos y filas de las hojas.
+5. Etiqueta D: unas 80 convocatorias por persona para su perfil real (mezclando correos y filas de las hojas), más unas 20 convocatorias comunes para cada perfil sintético, repartiendo los sintéticos entre los tres (unas 160 decisiones en total, alrededor de 1,5 a 2 horas).
 6. Al final, 30 explicaciones generadas se revisan en busca de datos no respaldados (la fidelidad); esa guía se agrega cuando llegue ese paso.
 
 ## Ejemplos
