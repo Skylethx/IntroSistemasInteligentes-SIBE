@@ -10,15 +10,17 @@ Genera:
     extracción de URLs y agrupación de duplicados).
 """
 
-import hashlib
+import csv
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
 from bs4 import BeautifulSoup
 
+from sibe.dedup import asignar_grupos_duplicados, reporte_grupos
 from sibe.schema import (
     ESQUEMA_CORPUS as ESQUEMA_COLUMNAS,
     normalizar,
@@ -92,7 +94,7 @@ def procesar_json_correos(ruta_json: Path) -> List[Dict[str, Any]]:
             "fuente": fuente_nombre,
             "id_fuente": id_fuente,
             "grupo_dup": "",
-            "fecha_publicacion": _fecha_iso(item.get("fecha_publicacion")),
+            "fecha_publicacion": _fecha_iso(item.get("fecha_publicacion"), "correo.fecha_publicacion"),
             "remitente_o_lista": str(item.get("remitente_o_lista") or "").strip(),
             "recibido_por": str(item.get("recibido_por") or "").strip(),
             "asunto": asunto,
@@ -125,7 +127,12 @@ def _leer_tabla_con_encabezado(ruta_archivo: Path) -> pd.DataFrame:
     (útil para las hojas de la DRE que tienen 4 filas de banner/nota arriba).
     """
     if ruta_archivo.suffix.lower() == ".csv":
-        df_raw = pd.read_csv(ruta_archivo, header=None, dtype=str).fillna("")
+        # csv.reader en vez de pd.read_csv: las filas de banner suelen tener menos
+        # columnas que las de datos y pandas falla con "Expected N fields".
+        with open(ruta_archivo, encoding="utf-8-sig", newline="") as f:
+            filas = list(csv.reader(f))
+        ancho = max((len(r) for r in filas), default=0)
+        df_raw = pd.DataFrame([r + [""] * (ancho - len(r)) for r in filas], dtype=str)
     else:
         hojas = pd.read_excel(ruta_archivo, sheet_name=None, header=None, dtype=str)
         dfs = [df_h.fillna("") for df_h in hojas.values()]
@@ -230,13 +237,13 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
                 "fuente": "hoja_ingenieria_pasantias",
                 "id_fuente": num_conv,
                 "grupo_dup": "",
-                "fecha_publicacion": _fecha_iso(val("marca temporal")),
+                "fecha_publicacion": _fecha_iso(val("marca temporal"), "ingenieria.fecha_publicacion"),
                 "remitente_o_lista": "Facultad de Ingeniería - Pasantías",
                 "recibido_por": "hoja_dependencia",
                 "asunto": asunto,
                 "texto_limpio": texto_limpio,
                 "urls": json.dumps(urls, ensure_ascii=False),
-                "fecha_cierre":     _fecha_iso(val("fecha de cierre")),
+                "fecha_cierre":     _fecha_iso(val("fecha de cierre"), "ingenieria.fecha_cierre"),
                 "nivel": "pregrado",
                 "programas": val("programas académicos requeridos"),
                 "avance_min": None,
@@ -300,13 +307,13 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
                 "fuente": "hoja_dre_nacionales" if es_nacional else "hoja_dre_internacionales",
                 "id_fuente": f"{tipo_mov} #{num_fila}",
                 "grupo_dup": "",
-                "fecha_publicacion": _fecha_iso(val("fecha de apertura")),
+                "fecha_publicacion": _fecha_iso(val("fecha de apertura"), "dre.fecha_publicacion"),
                 "remitente_o_lista": f"DRE UN - {tipo_mov}",
                 "recibido_por": "hoja_dependencia",
                 "asunto": asunto,
                 "texto_limpio": texto_limpio,
                 "urls": json.dumps(urls, ensure_ascii=False),
-                "fecha_cierre":     _fecha_iso(cierre_est or cierre_ori),
+                "fecha_cierre":     _fecha_iso(cierre_est or cierre_ori, "dre.fecha_cierre"),
                 "nivel": nivel,
                 "programas": areas,
                 "avance_min": None,
@@ -322,42 +329,37 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
     return registros
 
 
-def asignar_grupos_duplicados(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Agrupa duplicados exactos o recordatorios de la misma convocatoria bajo un mismo grupo_dup.
-    """
-    if df.empty:
-        return df
+# Conteo de fechas vacías y no parseables, por campo, para el resumen final.
+_STATS_FECHAS: Counter = Counter()
+_EJEMPLOS_NO_PARSEABLES: Dict[str, List[str]] = {}
 
-    huellas = []
-    for _, row in df.iterrows():
-        asunto_raw = str(row["asunto"] or "")
-        texto_raw = str(row["texto_limpio"] or "")
 
-        # Buscar código explícito de convocatoria (ej. 2026-0064, 2026-C2392)
-        match_cod = re.search(r"\b(202\d-[A-Za-z]?\d{3,5})\b", f"{asunto_raw} {texto_raw[:250]}")
-        if match_cod:
-            huella = f"cod:{match_cod.group(1).upper()}"
-        else:
-            # Limpiar prefijos típicos de recordatorios en correos UNAL
-            asunto_norm = re.sub(
-                r"^(re:|rv:|fwd:|recordatorio:|¡?último plazo!?|¡?es hoy!?|ya está disponible:)\s*",
-                "",
-                asunto_raw.lower().strip(),
-            )
-            asunto_norm = re.sub(r"[^\w\s]", " ", asunto_norm)
-            asunto_norm = re.sub(r"\s+", " ", asunto_norm).strip()
-            cuerpo_norm = re.sub(r"\W+", " ", texto_raw.lower())[:180].strip()
-            huella = f"txt:{asunto_norm}|{cuerpo_norm}"
-
-        huellas.append(generar_hash(huella)[:12])
-
-    df["grupo_dup"] = [f"dup_{h}" for h in huellas]
-    return df
-
-def _fecha_iso(valor):
+def _fecha_iso(valor, campo: str = "") -> str:
+    """Fecha a ISO. '' si es vacía o no se pudo leer; ambos casos se cuentan aparte."""
+    if es_vacio(valor):
+        _STATS_FECHAS[(campo, "vacia")] += 1
+        return ""
     f = parsear_fecha(valor)
-    return f.isoformat() if f else ""
+    if f is None:
+        _STATS_FECHAS[(campo, "no_parseable")] += 1
+        ejemplos = _EJEMPLOS_NO_PARSEABLES.setdefault(campo, [])
+        if len(ejemplos) < 5:
+            ejemplos.append(str(valor)[:60])
+        return ""
+    _STATS_FECHAS[(campo, "ok")] += 1
+    return f.isoformat()
+
+
+def _resumen_fechas() -> None:
+    """Imprime cuántas fechas quedaron vacías o no se pudieron leer, por campo."""
+    campos = sorted({c for c, _ in _STATS_FECHAS})
+    for campo in campos:
+        ok = _STATS_FECHAS[(campo, "ok")]
+        vac = _STATS_FECHAS[(campo, "vacia")]
+        nop = _STATS_FECHAS[(campo, "no_parseable")]
+        print(f"[FECHAS] {campo or '?'}: {ok} ok, {vac} vacías, {nop} no parseables")
+        if nop:
+            print(f"         ejemplos no parseables: {_EJEMPLOS_NO_PARSEABLES.get(campo, [])}")
 
 def _detectar_nacionalidad(stem: str) -> str:
     s = re.sub(r"[_\-\s]+", " ", normalizar(stem))
@@ -376,6 +378,40 @@ def _detectar_nacionalidad(stem: str) -> str:
         f"Renombra el archivo para incluir solo 'Nacionales' o solo "
         f"'Internacionales' como palabra completa."
     )
+
+def archivos_sin_filtro(raw_dir: Optional[Path] = None) -> List[Path]:
+    """Exportaciones SIN filtro de palabras clave (una por integrante/buzón)."""
+    raw_dir = raw_dir or RAW_DIR
+    return sorted(raw_dir.glob("*sin_filtro*.json"))
+
+
+def cargar_sin_filtro(raw_dir: Optional[Path] = None) -> pd.DataFrame:
+    """Todas las muestras sin filtro en un solo DataFrame con el esquema común."""
+    registros: List[Dict[str, Any]] = []
+    for ruta in archivos_sin_filtro(raw_dir):
+        registros.extend(procesar_json_correos(ruta))
+    return pd.DataFrame(registros, columns=ESQUEMA_COLUMNAS)
+
+
+def agrupar_universo(df_corpus: pd.DataFrame, df_sf: pd.DataFrame):
+    """Asigna `grupo_dup` al corpus y a la muestra sin filtro AGRUPÁNDOLOS JUNTOS.
+
+    El nombre del grupo depende del conjunto de filas; si cada uno se agrupara
+    por separado, la misma convocatoria recibiría dos nombres y no se podría
+    saber qué correos sin filtro ya están en el corpus. Los mensajes del
+    sin-filtro cuyo `id` ya está en el corpus se descartan (es el mismo correo).
+    Devuelve (df_corpus, df_sf) con `grupo_dup` en ambos.
+    """
+    df_sf = df_sf[~df_sf["id"].isin(set(df_corpus["id"]))].drop_duplicates(subset=["id"])
+    todo = pd.concat(
+        [df_corpus.assign(_origen="corpus"), df_sf.assign(_origen="sin_filtro")],
+        ignore_index=True,
+    )
+    todo = asignar_grupos_duplicados(todo)
+    corpus = todo[todo["_origen"] == "corpus"].drop(columns="_origen").reset_index(drop=True)
+    sf = todo[todo["_origen"] == "sin_filtro"].drop(columns="_origen").reset_index(drop=True)
+    return corpus, sf
+
 
 def main():
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
@@ -408,14 +444,25 @@ def main():
 
     antes = len(df_corpus)
     df_corpus = df_corpus.drop_duplicates(subset=["id"], keep="first").reset_index(drop=True)
-    df_corpus = asignar_grupos_duplicados(df_corpus)
+    # Se agrupa junto con la muestra sin filtro (ver agrupar_universo): así
+    # preparar_etiquetado.py obtiene exactamente los mismos nombres de grupo.
+    stats_corpus = Counter(_STATS_FECHAS)  # la muestra sin filtro no cuenta en el resumen de fechas
+    df_sf = cargar_sin_filtro()
+    _STATS_FECHAS.clear()
+    _STATS_FECHAS.update(stats_corpus)
+    df_corpus, df_sf = agrupar_universo(df_corpus, df_sf)
 
     df_corpus.to_csv(OUTPUT_CSV, index=False, encoding="utf-8")
     print(f"\n[COMPLETADO] Corpus guardado en {OUTPUT_CSV}")
     print(f"Total registros únicos: {len(df_corpus)} (eliminados {antes - len(df_corpus)} IDs repetidos)")
     print(f"Grupos de duplicados únicos (grupo_dup): {df_corpus['grupo_dup'].nunique()}")
+    rep = reporte_grupos(df_corpus)
+    print(f"Filas en grupos de más de una fila: {rep['filas_en_grupos_multiples']} | mayores: {rep['mayores']}")
+    print(f"Muestra sin filtro usada solo para agrupar (no va al corpus): {len(df_sf)} correos nuevos")
     print("\nDistribución por fuente:")
     print(df_corpus["fuente"].value_counts().to_string())
+    print()
+    _resumen_fechas()
 
 
 if __name__ == "__main__":
