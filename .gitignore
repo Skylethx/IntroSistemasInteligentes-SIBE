@@ -10,3 +10,5 @@ data/processed/
 # Email exports (Apps Script JSON) — never commit
 *correos*.json
 emails*.json
+data/interim/
+data/profiles/perfiles_reales.csv

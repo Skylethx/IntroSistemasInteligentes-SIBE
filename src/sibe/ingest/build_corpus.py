@@ -7,7 +7,7 @@ Lee:
 
 Genera:
   - data/processed/corpus.csv (esquema común normalizado, limpieza de HTML,
-    extracción de URLs y agrupación básica de duplicados).
+    extracción de URLs y agrupación de duplicados).
 """
 
 import hashlib
@@ -15,17 +15,14 @@ import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import urlparse
 
 import pandas as pd
 from bs4 import BeautifulSoup
 
-# Rutas por defecto según la estructura del proyecto (GUIA_DEL_PROYECTO.md)
 RAW_DIR = Path("data/raw")
 PROCESSED_DIR = Path("data/processed")
 OUTPUT_CSV = PROCESSED_DIR / "corpus.csv"
 
-# Columnas exactas definidas en la Sección 5 de GUIA_DEL_PROYECTO.md
 ESQUEMA_COLUMNAS = [
     "id",
     "fuente",
@@ -50,27 +47,6 @@ ESQUEMA_COLUMNAS = [
     "vacantes",
 ]
 
-# Mapeo flexible de posibles nombres de columnas en las hojas de cálculo (DRE, Ingeniería, etc.)
-MAPEO_COLUMNAS_HOJAS = {
-    "id_fuente": ["id", "codigo", "código", "convocatoria", "numero", "número", "ref"],
-    "fecha_publicacion": ["fecha_publicacion", "fecha publicación", "fecha", "publicacion", "inicio"],
-    "remitente_o_lista": ["dependencia", "entidad", "facultad", "origen", "remitente"],
-    "asunto": ["titulo", "título", "nombre", "asunto", "oportunidad", "convocatoria_nombre", "programa_movilidad"],
-    "texto_limpio": ["descripcion", "descripción", "detalle", "detalles", "requisitos", "observaciones", "resumen"],
-    "urls": ["url", "urls", "enlace", "enlaces", "link", "links", "web"],
-    "fecha_cierre": ["fecha_cierre", "fecha cierre", "cierre", "plazo", "fecha_limite", "fecha límite", "vencimiento"],
-    "nivel": ["nivel", "nivel_formacion", "nivel formación", "dirigido_a", "estudiantes"],
-    "programas": ["programas", "programa", "carrera", "carreras", "area", "área", "facultades"],
-    "avance_min": ["avance_min", "avance mínimo", "avance", "porcentaje_avance"],
-    "avance_max": ["avance_max", "avance máximo"],
-    "papa_min": ["papa_min", "papa", "promedio", "promedio_minimo", "promedio mínimo"],
-    "semestre": ["semestre", "semestres", "periodo"],
-    "tipo_oportunidad": ["tipo_oportunidad", "tipo", "modalidad_convocatoria", "categoria", "categoría"],
-    "modalidad": ["modalidad", "presencialidad", "lugar", "pais", "país"],
-    "apoyo_economico": ["apoyo_economico", "apoyo económico", "apoyo", "beca", "estimulo", "estímulo", "financiacion", "financiación"],
-    "vacantes": ["vacantes", "cupos", "plazas", "numero_cupos"],
-}
-
 
 def generar_hash(texto: str) -> str:
     """Genera un identificador determinista corto a partir de texto normalizado."""
@@ -78,20 +54,17 @@ def generar_hash(texto: str) -> str:
     return hashlib.sha256(normalizado.encode("utf-8")).hexdigest()[:16]
 
 
-def limpiar_html_y_extraer_urls(cuerpo_html: Optional[str], texto_plano: Optional[str] = None) -> tuple[str, List[str]]:
-    """
-    Limpia HTML conservando el texto ancla de los enlaces y extrae todas las URLs aparte.
-    """
+def limpiar_html_y_extraer_urls(
+    cuerpo_html: Optional[str], texto_plano: Optional[str] = None
+) -> tuple[str, List[str]]:
+    """Limpia HTML conservando el texto ancla de los enlaces y extrae todas las URLs aparte."""
     urls_encontradas: List[str] = []
 
     if cuerpo_html and str(cuerpo_html).strip():
         soup = BeautifulSoup(str(cuerpo_html), "html.parser")
-
-        # Eliminar etiquetas no visibles
         for tag in soup(["script", "style", "head", "meta", "noscript"]):
             tag.decompose()
 
-        # Extraer hrefs conservando el texto visible del enlace
         for a in soup.find_all("a", href=True):
             href = a["href"].strip()
             if href.startswith(("http://", "https://")) and href not in urls_encontradas:
@@ -101,17 +74,14 @@ def limpiar_html_y_extraer_urls(cuerpo_html: Optional[str], texto_plano: Optiona
     else:
         texto = str(texto_plano or "")
 
-    # Buscar también URLs sueltas en texto plano
     patron_url = re.compile(r"https?://[^\s<>\"\')\]]+")
     for match in patron_url.findall(texto):
         url_limpia = match.rstrip(".,;:")
         if url_limpia not in urls_encontradas:
             urls_encontradas.append(url_limpia)
 
-    # Normalizar saltos de línea y espacios excesivos
     lineas = [re.sub(r"[ \t]+", " ", linea).strip() for linea in texto.splitlines()]
     texto_limpio = "\n".join([l for l in lineas if l])
-
     return texto_limpio, urls_encontradas
 
 
@@ -131,7 +101,6 @@ def procesar_json_correos(ruta_json: Path) -> List[Dict[str, Any]]:
 
         texto_limpio, urls = limpiar_html_y_extraer_urls(cuerpo_html, texto_plano)
 
-        # ID estable: Message-ID si existe, o hash de asunto + texto
         if msg_id:
             reg_id = f"mail_{generar_hash(msg_id)}"
             id_fuente = msg_id
@@ -150,7 +119,6 @@ def procesar_json_correos(ruta_json: Path) -> List[Dict[str, Any]]:
             "asunto": asunto,
             "texto_limpio": texto_limpio,
             "urls": json.dumps(urls, ensure_ascii=False),
-            # Campos vacíos en correos (se llenan luego por extracción o etiquetado)
             "fecha_cierre": None,
             "nivel": None,
             "programas": None,
@@ -167,123 +135,241 @@ def procesar_json_correos(ruta_json: Path) -> List[Dict[str, Any]]:
     return registros
 
 
-def _buscar_columna(df_cols: List[str], candidatos: List[str]) -> Optional[str]:
-    """Busca coincidencia exacta o parcial insensible a mayúsculas entre columnas."""
-    cols_lower = {c.lower().strip(): c for c in df_cols}
-    for cand in candidatos:
-        if cand in cols_lower:
-            return cols_lower[cand]
-    for cand in candidatos:
-        for col_l, col_orig in cols_lower.items():
-            if cand in col_l:
-                return col_orig
-    return None
+def _normalizar_nombre_col(col: str) -> str:
+    """Quita saltos de línea y espacios múltiples en nombres de columnas."""
+    return re.sub(r"\s+", " ", str(col)).strip().lower()
+
+
+def _leer_tabla_con_encabezado(ruta_archivo: Path) -> pd.DataFrame:
+    """
+    Lee CSV o XLSX buscando automáticamente la fila real de encabezados
+    (útil para las hojas de la DRE que tienen 4 filas de banner/nota arriba).
+    """
+    if ruta_archivo.suffix.lower() == ".csv":
+        df_raw = pd.read_csv(ruta_archivo, header=None, dtype=str).fillna("")
+    else:
+        hojas = pd.read_excel(ruta_archivo, sheet_name=None, header=None, dtype=str)
+        dfs = [df_h.fillna("") for df_h in hojas.values()]
+        df_raw = pd.concat(dfs, ignore_index=True) if dfs else pd.DataFrame()
+
+    if df_raw.empty:
+        return pd.DataFrame()
+
+    # Buscar en las primeras 10 filas cuál contiene palabras clave de encabezado
+    palabras_clave_header = {
+        "numero de convocatoria",
+        "título de la convocatoria",
+        "universidad anfitriona/destino",
+        "país",
+        "fecha de cierre",
+    }
+    fila_header = 0
+    for i in range(min(10, len(df_raw))):
+        valores_fila = {_normalizar_nombre_col(v) for v in df_raw.iloc[i].values if str(v).strip()}
+        if any(any(pk in v for pk in palabras_clave_header) for v in valores_fila):
+            fila_header = i
+            break
+
+    nuevas_cols = [re.sub(r"\s+", " ", str(c)).strip() for c in df_raw.iloc[fila_header].values]
+    df = df_raw.iloc[fila_header + 1 :].copy()
+    df.columns = nuevas_cols
+    return df.reset_index(drop=True)
 
 
 def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
-    """Convierte un CSV o XLSX de dependencias (DRE, Ingeniería, etc.) al esquema común."""
-    if ruta_archivo.suffix.lower() == ".csv":
-        df = pd.read_csv(ruta_archivo, dtype=str).fillna("")
-    else:
-        # Si es .xlsx lee todas las pestañas y las concatena
-        hojas = pd.read_excel(ruta_archivo, sheet_name=None, dtype=str)
-        dfs = []
-        for nombre_hoja, df_hoja in hojas.items():
-            df_hoja = df_hoja.fillna("")
-            df_hoja["_pestana"] = nombre_hoja
-            dfs.append(df_hoja)
-        df = pd.concat(dfs, ignore_index=True) if dfs else pd.DataFrame()
-
+    """Convierte las hojas de Facultad de Ingeniería (Pasantías) y DRE (Ofertas) al esquema común."""
+    df = _leer_tabla_con_encabezado(ruta_archivo)
     if df.empty:
         return []
 
-    columnas_df = list(df.columns)
-    mapa_encontrado = {
-        campo: _buscar_columna(columnas_df, cands)
-        for campo, cands in MAPEO_COLUMNAS_HOJAS.items()
-    }
+    cols_map = {_normalizar_nombre_col(c): c for c in df.columns}
 
-    fuente_nombre = f"hoja_{ruta_archivo.stem}"
+    def get_col(subcadena: str) -> Optional[str]:
+        for k, orig in cols_map.items():
+            if subcadena in k:
+                return orig
+        return None
+
+    es_pasantias_ing = get_col("numero de convocatoria") is not None or get_col("nombre de la entidad") is not None
+    es_ofertas_dre = get_col("universidad anfitriona") is not None
+
+    fuente_nombre = f"hoja_{generar_hash(ruta_archivo.stem)[:8]}"
     registros = []
 
     for idx, fila in df.iterrows():
-        # Saltar filas completamente vacías
-        if all(str(v).strip() == "" for v in fila.values):
-            continue
-
-        def val(campo: str) -> Optional[str]:
-            col = mapa_encontrado.get(campo)
-            if col and str(fila[col]).strip():
-                return str(fila[col]).strip()
+        def val(subcadena: str) -> Optional[str]:
+            col = get_col(subcadena)
+            if col is not None:
+                v = str(fila[col]).strip()
+                if v and v.lower() != "nan":
+                    return v
             return None
 
-        asunto = val("asunto") or f"Oferta {ruta_archivo.stem} #{idx + 1}"
-        desc = val("texto_limpio") or ""
+        # Saltar filas vacías o filas repetidas de encabezado
+        valores_no_vacios = [str(v).strip() for v in fila.values if str(v).strip()]
+        if len(valores_no_vacios) < 2:
+            continue
 
-        # Construir texto_limpio enriquecido con los campos estructurados de la fila
-        partes_texto = [asunto]
-        if desc:
-            partes_texto.append(desc)
-        for campo_extra in ["nivel", "programas", "fecha_cierre", "apoyo_economico", "modalidad"]:
-            v = val(campo_extra)
-            if v:
-                partes_texto.append(f"{campo_extra}: {v}")
-        texto_completo = "\n".join(partes_texto)
+        if es_pasantias_ing:
+            num_conv = val("numero de convocatoria") or f"ING-{idx + 1}"
+            titulo = val("título de la convocatoria") or val("cargo") or f"Pasantía {num_conv}"
+            entidad = val("nombre de la entidad") or ""
+            asunto = f"Convocatoria {num_conv}: {titulo}" + (f" - {entidad}" if entidad else "")
 
-        # Extraer URLs de la columna de enlaces y del texto
-        raw_url = val("urls") or ""
-        texto_limpio, urls = limpiar_html_y_extraer_urls(None, f"{texto_completo}\n{raw_url}")
+            partes = [asunto]
+            for etiqueta, clave in [
+                ("Entidad", "nombre de la entidad"),
+                ("Sector", "sector de la entidad"),
+                ("Cargo", "cargo"),
+                ("Área", "área"),
+                ("Programas requeridos", "programas académicos requeridos"),
+                ("Modalidad", "modalidad"),
+                ("Horario", "horario"),
+                ("Apoyo económico", "apoyo económico"),
+                ("Fecha de cierre", "fecha de cierre"),
+                ("Inicio de actividades", "fecha de inicio"),
+                ("Vacantes", "vacantes"),
+                ("Ciudad", "ciudad"),
+                ("Descripción", "descripción"),
+                ("Perfil del aspirante", "perfil del aspirante"),
+            ]:
+                v = val(clave)
+                if v:
+                    partes.append(f"{etiqueta}: {v}")
 
-        id_fuente = val("id_fuente") or f"{ruta_archivo.name}:fila_{idx + 2}"
-        reg_id = f"sheet_{generar_hash(fuente_nombre + '_' + id_fuente + '_' + asunto)}"
+            texto_bruto = "\n".join(partes)
+            url_form = val("postule su hoja de vida") or ""
+            texto_limpio, urls = limpiar_html_y_extraer_urls(None, f"{texto_bruto}\n{url_form}")
 
-        registros.append({
-            "id": reg_id,
-            "fuente": fuente_nombre,
-            "id_fuente": id_fuente,
-            "grupo_dup": "",
-            "fecha_publicacion": val("fecha_publicacion"),
-            "remitente_o_lista": val("remitente_o_lista") or ruta_archivo.stem,
-            "recibido_por": "hoja_dependencia",
-            "asunto": asunto,
-            "texto_limpio": texto_limpio,
-            "urls": json.dumps(urls, ensure_ascii=False),
-            "fecha_cierre": val("fecha_cierre"),
-            "nivel": val("nivel"),
-            "programas": val("programas"),
-            "avance_min": val("avance_min"),
-            "avance_max": val("avance_max"),
-            "papa_min": val("papa_min"),
-            "semestre": val("semestre"),
-            "tipo_oportunidad": val("tipo_oportunidad"),
-            "modalidad": val("modalidad"),
-            "apoyo_economico": val("apoyo_economico"),
-            "vacantes": val("vacantes"),
-        })
+            # Extraer posible PAPA mínimo mencionado en "Perfil del aspirante"
+            perfil_txt = val("perfil del aspirante") or ""
+            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34]\.\d)", perfil_txt, re.IGNORECASE)
+            papa_min = match_papa.group(1) if match_papa else None
+
+            registros.append({
+                "id": f"sheet_{generar_hash('ing_' + num_conv + '_' + titulo)}",
+                "fuente": "hoja_ingenieria_pasantias",
+                "id_fuente": num_conv,
+                "grupo_dup": "",
+                "fecha_publicacion": val("marca temporal"),
+                "remitente_o_lista": "Facultad de Ingeniería - Pasantías",
+                "recibido_por": "hoja_dependencia",
+                "asunto": asunto,
+                "texto_limpio": texto_limpio,
+                "urls": json.dumps(urls, ensure_ascii=False),
+                "fecha_cierre": val("fecha de cierre"),
+                "nivel": "pregrado",
+                "programas": val("programas académicos requeridos"),
+                "avance_min": None,
+                "avance_max": None,
+                "papa_min": papa_min,
+                "semestre": None,
+                "tipo_oportunidad": "pasantia",
+                "modalidad": val("modalidad"),
+                "apoyo_economico": val("apoyo económico"),
+                "vacantes": val("vacantes"),
+            })
+
+        elif es_ofertas_dre:
+            num_fila = val("no.") or str(idx + 1)
+            pais = val("país") or ""
+            univ = val("universidad anfitriona") or ""
+            if not univ and not pais:
+                continue
+
+            es_nacional = "nacional" in ruta_archivo.stem.lower() and "internacional" not in ruta_archivo.stem.lower()
+            tipo_mov = "Movilidad Nacional" if es_nacional else "Movilidad Internacional"
+            asunto = f"{tipo_mov}: {univ} ({pais})" if pais else f"{tipo_mov}: {univ}"
+
+            cierre_est = val("fecha de cierre con documentos completos")
+            cierre_ori = val("fecha límite para que las ori")
+            nivel = val("nivel de estudios")
+            areas = val("área de conocimiento")
+            oferta = val("oferta académica")
+            cupos = val("cupos disponibles")
+            modalidad = val("modalidad en la que se impartirán")
+            info_gen = val("información general")
+            obs = val("observaciones")
+
+            partes = [asunto]
+            for etiqueta, valor in [
+                ("Fecha de apertura", val("fecha de apertura")),
+                ("Fecha de cierre estudiantes", cierre_est),
+                ("Fecha límite ORI", cierre_ori),
+                ("Nivel de estudios", nivel),
+                ("Área / Facultad", areas),
+                ("Oferta académica", oferta),
+                ("Cupos disponibles", cupos),
+                ("Modalidad", modalidad),
+                ("Información general", info_gen),
+                ("Observaciones", obs),
+            ]:
+                if valor:
+                    partes.append(f"{etiqueta}: {valor}")
+
+            texto_bruto = "\n".join(partes)
+            texto_limpio, urls = limpiar_html_y_extraer_urls(None, texto_bruto)
+
+            # Extraer posible PAPA mínimo de información general u observaciones
+            texto_req = f"{info_gen or ''} {obs or ''}"
+            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34]\.\d)", texto_req, re.IGNORECASE)
+            papa_min = match_papa.group(1) if match_papa else None
+
+            registros.append({
+                "id": f"sheet_{generar_hash(tipo_mov + '_' + num_fila + '_' + univ + '_' + str(cierre_est))}",
+                "fuente": "hoja_dre_nacionales" if es_nacional else "hoja_dre_internacionales",
+                "id_fuente": f"{tipo_mov} #{num_fila}",
+                "grupo_dup": "",
+                "fecha_publicacion": val("fecha de apertura"),
+                "remitente_o_lista": f"DRE UN - {tipo_mov}",
+                "recibido_por": "hoja_dependencia",
+                "asunto": asunto,
+                "texto_limpio": texto_limpio,
+                "urls": json.dumps(urls, ensure_ascii=False),
+                "fecha_cierre": cierre_est or cierre_ori,
+                "nivel": nivel,
+                "programas": areas,
+                "avance_min": None,
+                "avance_max": None,
+                "papa_min": papa_min,
+                "semestre": None,
+                "tipo_oportunidad": "movilidad",
+                "modalidad": modalidad,
+                "apoyo_economico": None,
+                "vacantes": cupos,
+            })
 
     return registros
 
 
 def asignar_grupos_duplicados(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Agrupa duplicados exactos o casi exactos (mismo correo recibido por varios
-    integrantes o misma convocatoria en correo y hoja) bajo un mismo grupo_dup.
+    Agrupa duplicados exactos o recordatorios de la misma convocatoria bajo un mismo grupo_dup.
     """
     if df.empty:
         return df
 
-    # 1. Duplicados exactos por Message-ID (cuando dos integrantes reciben el mismo correo)
-    # 2. Duplicados por asunto normalizado + primeros 200 caracteres del texto
     huellas = []
     for _, row in df.iterrows():
-        id_f = str(row["id_fuente"] or "")
-        if str(row["fuente"]).startswith("correo_") and "@" in id_f:
-            huella = f"msgid:{id_f.lower()}"
+        asunto_raw = str(row["asunto"] or "")
+        texto_raw = str(row["texto_limpio"] or "")
+
+        # Buscar código explícito de convocatoria (ej. 2026-0064, 2026-C2392)
+        match_cod = re.search(r"\b(202\d-[A-Za-z]?\d{3,5})\b", f"{asunto_raw} {texto_raw[:250]}")
+        if match_cod:
+            huella = f"cod:{match_cod.group(1).upper()}"
         else:
-            asunto_norm = re.sub(r"^(re:|rv:|fwd:)\s*", "", str(row["asunto"]).lower().strip())
-            asunto_norm = re.sub(r"\W+", " ", asunto_norm).strip()
-            cuerpo_norm = re.sub(r"\W+", " ", str(row["texto_limpio"]).lower())[:200].strip()
+            # Limpiar prefijos típicos de recordatorios en correos UNAL
+            asunto_norm = re.sub(
+                r"^(re:|rv:|fwd:|recordatorio:|¡?último plazo!?|¡?es hoy!?|ya está disponible:)\s*",
+                "",
+                asunto_raw.lower().strip(),
+            )
+            asunto_norm = re.sub(r"[^\w\s]", " ", asunto_norm)
+            asunto_norm = re.sub(r"\s+", " ", asunto_norm).strip()
+            cuerpo_norm = re.sub(r"\W+", " ", texto_raw.lower())[:180].strip()
             huella = f"txt:{asunto_norm}|{cuerpo_norm}"
+
         huellas.append(generar_hash(huella)[:12])
 
     df["grupo_dup"] = [f"dup_{h}" for h in huellas]
@@ -298,7 +384,6 @@ def main():
 
     todos_los_registros: List[Dict[str, Any]] = []
 
-    # 1. Procesar archivos JSON de correos (excluyendo muestra sin filtro si tiene 'sin_filtro' en el nombre)
     archivos_json = sorted(RAW_DIR.glob("*.json"))
     for ruta in archivos_json:
         if "sin_filtro" in ruta.stem.lower():
@@ -308,11 +393,10 @@ def main():
         print(f"[OK] {ruta.name}: {len(regs)} correos procesados.")
         todos_los_registros.extend(regs)
 
-    # 2. Procesar hojas de cálculo (.csv y .xlsx)
     archivos_hojas = sorted(list(RAW_DIR.glob("*.csv")) + list(RAW_DIR.glob("*.xlsx")))
     for ruta in archivos_hojas:
         regs = procesar_hoja_calculo(ruta)
-        print(f"[OK] {ruta.name}: {len(regs)} filas procesadas.")
+        print(f"[OK] {ruta.name}: {len(regs)} filas válidas procesadas.")
         todos_los_registros.extend(regs)
 
     if not todos_los_registros:
@@ -321,17 +405,16 @@ def main():
 
     df_corpus = pd.DataFrame(todos_los_registros, columns=ESQUEMA_COLUMNAS)
 
-    # Eliminar duplicados idénticos dentro de la misma fuente (mismo id)
     antes = len(df_corpus)
     df_corpus = df_corpus.drop_duplicates(subset=["id"], keep="first").reset_index(drop=True)
-
-    # Asignar grupo_dup para deduplicación entre integrantes y entre correo/hoja
     df_corpus = asignar_grupos_duplicados(df_corpus)
 
     df_corpus.to_csv(OUTPUT_CSV, index=False, encoding="utf-8")
     print(f"\n[COMPLETADO] Corpus guardado en {OUTPUT_CSV}")
     print(f"Total registros únicos: {len(df_corpus)} (eliminados {antes - len(df_corpus)} IDs repetidos)")
     print(f"Grupos de duplicados únicos (grupo_dup): {df_corpus['grupo_dup'].nunique()}")
+    print("\nDistribución por fuente:")
+    print(df_corpus["fuente"].value_counts().to_string())
 
 
 if __name__ == "__main__":
