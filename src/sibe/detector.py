@@ -36,13 +36,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 
+from sibe.config import MIN_POSITIVOS_PRUEBA, RECALL_OBJETIVO_DETECTOR as RECALL_OBJETIVO
 from sibe.evaluate import bootstrap_ic, metricas_binarias
 from sibe.schema import es_vacio, normalizar
 
 POSITIVO = "convocatoria_abierta"
 MAX_CARACTERES = 2000
-RECALL_OBJETIVO = 0.90
-MIN_POSITIVOS_PRUEBA = 15
 
 _RE_URL = re.compile(r"https?://\S+")
 

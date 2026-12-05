@@ -8,6 +8,8 @@ con 3 perfiles reales, cualquier cosa más expresiva memoriza.
 Reglas del juego:
   - La fecha de referencia SIEMPRE se pasa como parámetro. Nada de `date.today()`:
     si no, los experimentos cambian de un día para otro y no se pueden repetir.
+    Dos modos: una fecha fija (la demo) o `FECHA_PUBLICACION` (evaluación: cada
+    convocatoria se mira el día que se publicó, que es cuando la etiquetó una persona).
   - La unidad de partición sigue siendo el grupo de la convocatoria (`grupo_dup`),
     nunca el par. Un mismo perfil aparece en entrenamiento y prueba, y eso está
     bien; una misma convocatoria, no.
@@ -64,7 +66,8 @@ COLUMNAS_INTERES = [
     "areas_coinciden",
 ]
 COLUMNAS_NUMERICAS = COLUMNAS_ELEGIBILIDAD + COLUMNAS_TIEMPO + COLUMNAS_INTERES
-COLUMNAS_IDENTIDAD = ["perfil_id", "id", "grupo_dup"]
+COLUMNAS_IDENTIDAD = ["perfil_id", "id", "grupo_dup", "fecha_ref"]
+FECHA_PUBLICACION = "publicacion"
 
 
 # --------------------------------------------------------------------------
@@ -157,18 +160,40 @@ def rasgos_interes(perfil, conv) -> dict[str, float]:
 # --------------------------------------------------------------------------
 
 
+def _fechas_de_referencia(convs: list[dict], fecha_referencia, fecha_respaldo) -> list[date]:
+    if isinstance(fecha_referencia, date):
+        return [fecha_referencia] * len(convs)
+    if fecha_referencia != FECHA_PUBLICACION:
+        raise TypeError(f"fecha_referencia debe ser datetime.date o '{FECHA_PUBLICACION}'")
+    fechas, sin = [], []
+    for c in convs:
+        f = parsear_fecha(c.get("fecha_publicacion")) or fecha_respaldo
+        if f is None:
+            sin.append(str(c.get("id")))
+        fechas.append(f)
+    if sin:
+        raise ValueError(
+            f"{len(sin)} convocatorias sin fecha_publicacion y sin fecha_respaldo, p. ej. {sin[:3]}. "
+            "Pasa fecha_respaldo (las hojas suelen venir sin fecha)."
+        )
+    return fechas
+
+
 def construir_pares(
     perfiles: pd.DataFrame,
     convocatorias: pd.DataFrame,
-    fecha_referencia: date,
+    fecha_referencia: date | str,
+    fecha_respaldo: date | None = None,
     perfil_ids: Iterable[str] | None = None,
 ) -> pd.DataFrame:
     """Producto cruz perfiles × convocatorias con las columnas de `COLUMNAS_NUMERICAS`.
 
-    `fecha_referencia` es obligatoria (ver el encabezado). `perfil_ids` filtra perfiles.
+    `fecha_referencia` es obligatoria: una `date` fija o `FECHA_PUBLICACION`. En el
+    segundo modo, las convocatorias sin fecha de publicación usan `fecha_respaldo`.
+    La fecha usada queda en la columna `fecha_ref`. `perfil_ids` filtra perfiles.
     """
-    if not isinstance(fecha_referencia, date):
-        raise TypeError("fecha_referencia debe ser datetime.date")
+    if not isinstance(fecha_referencia, date) and fecha_referencia != FECHA_PUBLICACION:
+        raise TypeError(f"fecha_referencia debe ser datetime.date o '{FECHA_PUBLICACION}'")
     if "perfil_id" not in perfiles.columns:
         raise ValueError("perfiles necesita la columna perfil_id")
     if perfiles["perfil_id"].duplicated().any():
@@ -180,16 +205,18 @@ def construir_pares(
         perfiles = perfiles[perfiles["perfil_id"].isin(set(perfil_ids))]
 
     convs = convocatorias.to_dict("records")
+    fechas = _fechas_de_referencia(convs, fecha_referencia, fecha_respaldo)
     filas = []
     for perfil in perfiles.to_dict("records"):
-        for conv in convs:
+        for conv, ref in zip(convs, fechas):
             fila = {
                 "perfil_id": perfil["perfil_id"],
                 "id": str(conv["id"]),
                 "grupo_dup": conv.get("grupo_dup", ""),
+                "fecha_ref": ref.isoformat(),
             }
             fila.update(rasgos_elegibilidad(perfil, conv))
-            fila.update(rasgos_tiempo(conv, fecha_referencia))
+            fila.update(rasgos_tiempo(conv, ref))
             fila.update(rasgos_interes(perfil, conv))
             filas.append(fila)
     return pd.DataFrame(filas, columns=COLUMNAS_IDENTIDAD + COLUMNAS_NUMERICAS)
@@ -205,14 +232,20 @@ def aplicar_campos(corpus: pd.DataFrame, campos: pd.DataFrame) -> pd.DataFrame:
     """
     out = corpus.copy()
     out["id"] = out["id"].astype(str)
-    cols = [c for c in campos.columns if c in out.columns and c != "id"]
+    cols = [c for c in campos.columns if c not in ("id", "nota", "archivo", "etiquetador")]
+    for col in cols:
+        if col not in out.columns:
+            out[col] = ""  # p. ej. requisitos_en_cuerpo: solo existe en las etiquetas
     c2 = campos.astype({"id": str})
     for col in cols:
         valores = (
             c2.loc[~c2[col].map(es_vacio), ["id", col]].drop_duplicates("id").set_index("id")[col]
         )
         vacio = out[col].map(es_vacio)
-        out.loc[vacio, col] = out.loc[vacio, "id"].map(valores)
+        nuevo = out["id"].map(valores)
+        llenar = vacio & nuevo.notna()
+        out[col] = out[col].astype(object)  # pandas 3: una columna «str» no acepta NaN al asignar
+        out.loc[llenar, col] = nuevo[llenar].astype(object)
     return out
 
 
@@ -237,3 +270,58 @@ def unir_particion(pares: pd.DataFrame, splits: pd.DataFrame) -> pd.DataFrame:
     if len(faltan):
         raise ValueError(f"{len(faltan)} convocatorias no están en splits.csv, p. ej. {list(faltan[:3])}")
     return m
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Genera `data/processed/pares.csv` (perfiles × convocatorias, con etiquetas y partición si existen)."""
+    import argparse
+    from pathlib import Path
+
+    from sibe import config
+    from sibe.labels import cargar_campos, cargar_relevancia
+
+    p = argparse.ArgumentParser(description="Construye pares.csv")
+    p.add_argument("--corpus", default=str(config.CORPUS_CSV))
+    p.add_argument("--perfiles", default=str(config.PROFILES_DIR))
+    p.add_argument("--etiquetas", default=str(config.LABELS_DIR))
+    p.add_argument("--splits", default=str(config.SPLITS_CSV))
+    p.add_argument("--salida", default=str(config.PARES_CSV))
+    p.add_argument("--fecha", default=FECHA_PUBLICACION, help="'publicacion' (evaluación) o AAAA-MM-DD (demo)")
+    p.add_argument("--fecha-respaldo", default=config.FECHA_REFERENCIA_DEMO.isoformat())
+    p.add_argument("--sin-campos-etiquetados", action="store_true",
+                   help="No llenar campos con las etiquetas (usar solo lo que trae el corpus)")
+    a = p.parse_args(argv)
+
+    corpus = pd.read_csv(a.corpus, dtype=str, keep_default_na=False)
+    if not a.sin_campos_etiquetados:
+        campos, problemas = cargar_campos(a.etiquetas)
+        if problemas:
+            raise SystemExit("Problemas en las etiquetas de campos:\n  " + "\n  ".join(problemas))
+        corpus = aplicar_campos(corpus, campos)
+
+    archivos = sorted(Path(a.perfiles).glob("*.csv"))
+    if not archivos:
+        raise SystemExit(f"No hay perfiles en {a.perfiles}")
+    perfiles = pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False) for f in archivos], ignore_index=True)
+
+    ref = a.fecha if a.fecha == FECHA_PUBLICACION else date.fromisoformat(a.fecha)
+    pares = construir_pares(perfiles, corpus, ref, fecha_respaldo=date.fromisoformat(a.fecha_respaldo))
+
+    rel, problemas = cargar_relevancia(a.etiquetas)
+    if problemas:
+        raise SystemExit("Problemas en las etiquetas de relevancia:\n  " + "\n  ".join(problemas))
+    if len(rel):
+        pares = etiquetar_pares(pares, rel)
+    if Path(a.splits).exists():
+        pares = unir_particion(pares, pd.read_csv(a.splits, dtype=str, keep_default_na=False))
+
+    Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+    pares.to_csv(a.salida, index=False, encoding="utf-8")
+    print(f"[OK] {len(pares)} pares ({pares['perfil_id'].nunique()} perfiles × {pares['id'].nunique()} convocatorias) -> {a.salida}")
+    for col in ("elegible", "interesa"):
+        if col in pares.columns:
+            print(f"     {col}: {int(pares[col].notna().sum())} pares etiquetados")
+
+
+if __name__ == "__main__":
+    main()
