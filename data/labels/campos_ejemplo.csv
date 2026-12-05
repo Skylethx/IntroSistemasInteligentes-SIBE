@@ -1,4 +1,2 @@
-id,campo,valor,anotador,fecha
-demo-001,organization,Fundación Ejemplo,ejemplo,2026-01-10
-demo-001,country,Colombia,ejemplo,2026-01-10
-demo-001,deadline,2026-12-31,ejemplo,2026-01-10
+id, fecha_cierre , nivel , programas, avance_min, avance_max, papa_min, semestre, tipo_oportunidad, requisitos_en_cuerpo (si, solo_enlace), nota
+# str, (AAAA-MM-DD / NA), (pregrado / posgrado / docente / todos / NA / pregrado;posgrado / ...), (todos / ...), (int / NA), (int / NA), (int / NA), (int / NA), (auxiliar / pasantia / movilidad / beca_credito / investigacion / concurso / otro / NA), (si / solo_enlace), str

@@ -1,2 +1,2 @@
-id,tipo,anotador,fecha
-demo-001,beca,ejemplo,2026-01-10
+id, muestra, tipo, nota
+# str,  (calibracion / filtrada / sin_filtro), (convocatoria_abierta / convocatoria_cerrada / resultado / evento / boletin / otro), str

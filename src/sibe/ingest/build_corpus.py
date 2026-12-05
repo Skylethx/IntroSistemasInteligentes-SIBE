@@ -19,39 +19,18 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 from bs4 import BeautifulSoup
 
+from sibe.schema import (
+    ESQUEMA_CORPUS as ESQUEMA_COLUMNAS,
+    normalizar,
+    parsear_fecha,
+    a_numero,
+    es_vacio,
+    generar_hash,
+)
+
 RAW_DIR = Path("data/raw")
 PROCESSED_DIR = Path("data/processed")
 OUTPUT_CSV = PROCESSED_DIR / "corpus.csv"
-
-ESQUEMA_COLUMNAS = [
-    "id",
-    "fuente",
-    "id_fuente",
-    "grupo_dup",
-    "fecha_publicacion",
-    "remitente_o_lista",
-    "recibido_por",
-    "asunto",
-    "texto_limpio",
-    "urls",
-    "fecha_cierre",
-    "nivel",
-    "programas",
-    "avance_min",
-    "avance_max",
-    "papa_min",
-    "semestre",
-    "tipo_oportunidad",
-    "modalidad",
-    "apoyo_economico",
-    "vacantes",
-]
-
-
-def generar_hash(texto: str) -> str:
-    """Genera un identificador determinista corto a partir de texto normalizado."""
-    normalizado = re.sub(r"\s+", " ", str(texto).strip().lower())
-    return hashlib.sha256(normalizado.encode("utf-8")).hexdigest()[:16]
 
 
 def limpiar_html_y_extraer_urls(
@@ -113,7 +92,7 @@ def procesar_json_correos(ruta_json: Path) -> List[Dict[str, Any]]:
             "fuente": fuente_nombre,
             "id_fuente": id_fuente,
             "grupo_dup": "",
-            "fecha_publicacion": str(item.get("fecha_publicacion") or "").strip(),
+            "fecha_publicacion": _fecha_iso(item.get("fecha_publicacion")),
             "remitente_o_lista": str(item.get("remitente_o_lista") or "").strip(),
             "recibido_por": str(item.get("recibido_por") or "").strip(),
             "asunto": asunto,
@@ -243,21 +222,21 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
 
             # Extraer posible PAPA mínimo mencionado en "Perfil del aspirante"
             perfil_txt = val("perfil del aspirante") or ""
-            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34]\.\d)", perfil_txt, re.IGNORECASE)
-            papa_min = match_papa.group(1) if match_papa else None
+            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34][.,]\d)", perfil_txt, re.IGNORECASE)
+            papa_min = a_numero(match_papa.group(1)) if match_papa else None
 
             registros.append({
                 "id": f"sheet_{generar_hash('ing_' + num_conv + '_' + titulo)}",
                 "fuente": "hoja_ingenieria_pasantias",
                 "id_fuente": num_conv,
                 "grupo_dup": "",
-                "fecha_publicacion": val("marca temporal"),
+                "fecha_publicacion": _fecha_iso(val("marca temporal")),
                 "remitente_o_lista": "Facultad de Ingeniería - Pasantías",
                 "recibido_por": "hoja_dependencia",
                 "asunto": asunto,
                 "texto_limpio": texto_limpio,
                 "urls": json.dumps(urls, ensure_ascii=False),
-                "fecha_cierre": val("fecha de cierre"),
+                "fecha_cierre":     _fecha_iso(val("fecha de cierre")),
                 "nivel": "pregrado",
                 "programas": val("programas académicos requeridos"),
                 "avance_min": None,
@@ -277,7 +256,8 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
             if not univ and not pais:
                 continue
 
-            es_nacional = "nacional" in ruta_archivo.stem.lower() and "internacional" not in ruta_archivo.stem.lower()
+            nacionalidad = _detectar_nacionalidad(ruta_archivo.stem)
+            es_nacional = (nacionalidad == "nacional")
             tipo_mov = "Movilidad Nacional" if es_nacional else "Movilidad Internacional"
             asunto = f"{tipo_mov}: {univ} ({pais})" if pais else f"{tipo_mov}: {univ}"
 
@@ -312,21 +292,21 @@ def procesar_hoja_calculo(ruta_archivo: Path) -> List[Dict[str, Any]]:
 
             # Extraer posible PAPA mínimo de información general u observaciones
             texto_req = f"{info_gen or ''} {obs or ''}"
-            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34]\.\d)", texto_req, re.IGNORECASE)
-            papa_min = match_papa.group(1) if match_papa else None
+            match_papa = re.search(r"(?:papa|promedio)[^\d]{0,15}([34][.,]\d)", texto_req, re.IGNORECASE)
+            papa_min = a_numero(match_papa.group(1)) if match_papa else None
 
             registros.append({
                 "id": f"sheet_{generar_hash(tipo_mov + '_' + num_fila + '_' + univ + '_' + str(cierre_est))}",
                 "fuente": "hoja_dre_nacionales" if es_nacional else "hoja_dre_internacionales",
                 "id_fuente": f"{tipo_mov} #{num_fila}",
                 "grupo_dup": "",
-                "fecha_publicacion": val("fecha de apertura"),
+                "fecha_publicacion": _fecha_iso(val("fecha de apertura")),
                 "remitente_o_lista": f"DRE UN - {tipo_mov}",
                 "recibido_por": "hoja_dependencia",
                 "asunto": asunto,
                 "texto_limpio": texto_limpio,
                 "urls": json.dumps(urls, ensure_ascii=False),
-                "fecha_cierre": cierre_est or cierre_ori,
+                "fecha_cierre":     _fecha_iso(cierre_est or cierre_ori),
                 "nivel": nivel,
                 "programas": areas,
                 "avance_min": None,
@@ -375,6 +355,27 @@ def asignar_grupos_duplicados(df: pd.DataFrame) -> pd.DataFrame:
     df["grupo_dup"] = [f"dup_{h}" for h in huellas]
     return df
 
+def _fecha_iso(valor):
+    f = parsear_fecha(valor)
+    return f.isoformat() if f else ""
+
+def _detectar_nacionalidad(stem: str) -> str:
+    s = re.sub(r"[_\-\s]+", " ", normalizar(stem))
+    if re.search(r"\b\d+\.?\s*ofertas\s+internacionales\b", s):
+        return "internacional"
+    if re.search(r"\b\d+\.?\s*ofertas\s+nacionales\b", s):
+        return "nacional"
+    tiene_int = re.search(r"\binternacionales\b", s) is not None
+    tiene_nac = re.search(r"\bnacionales\b", s) is not None
+    if tiene_int and not tiene_nac:
+        return "internacional"
+    if tiene_nac and not tiene_int:
+        return "nacional"
+    raise ValueError(
+        f"No se pudo determinar la nacionalidad de '{stem}'. "
+        f"Renombra el archivo para incluir solo 'Nacionales' o solo "
+        f"'Internacionales' como palabra completa."
+    )
 
 def main():
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)

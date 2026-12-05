@@ -1,2 +1,2 @@
-id,relevancia,anotador,fecha
-demo-001,1,ejemplo,2026-01-10
+id, elegible, interesa, nota
+# str, (si / no / no_se_sabe), (si / no), str

@@ -62,11 +62,8 @@ def main():
         df_sf = pd.DataFrame(regs_sf)
         df_sf = asignar_grupos_duplicados(df_sf)
         grupos_ya_vistos = set(df["grupo_dup"].dropna())
-        df_sf_unicos = (
-            df_sf[~df_sf["grupo_dup"].isin(grupos_ya_vistos)]
-            .drop_duplicates(subset=["grupo_dup"])
-            .sample(n=min(75, len(df_sf)), random_state=SEMILLA)
-        )
+        df_nuevos = df_sf[~df_sf["grupo_dup"].isin(grupos_ya_vistos)].drop_duplicates(subset=["grupo_dup"])
+        df_sf_unicos = df_nuevos.sample(n=min(75, len(df_nuevos)), random_state=SEMILLA)
         df_sf_out = df_sf_unicos[cols_vista].copy()
         df_sf_out["tipo"] = ""
         df_sf_out["nota"] = ""

@@ -3,56 +3,11 @@
 from pathlib import Path
 from typing import Any, List, Tuple
 import pandas as pd
+from sibe.schema import SEDES, PROGRAMA_A_AREA, NIVELES_VALIDOS, NIVELES_INGLES_VALIDOS, MODALIDADES_VALIDAS, TIPOS_INTERES_VALIDOS, BOOL_SI_NO, AREAS_CONOCIMIENTO_VALIDAS, normalizar
 
 # Listas cerradas y valores controlados según la Sección 6 de GUIA_DEL_PROYECTO.md
 TIPOS_PERFIL_VALIDOS = {"real", "sintetico"}
-SEDES_VALIDAS = {
-    "Bogotá",
-    "Medellín",
-    "Manizales",
-    "Palmira",
-    "Amazonia",
-    "Caribe",
-    "Orinoquia",
-    "Tumaco",
-    "De La Paz",
-}
-NIVELES_VALIDOS = {"pregrado", "posgrado", "docente"}
-BOOL_SI_NO = {"si", "no"}
-NIVELES_INGLES_VALIDOS = {"ninguno", "basico", "intermedio", "avanzado"}
-MODALIDADES_VALIDAS = {"presencial", "remoto", "indiferente"}
-TIPOS_INTERES_VALIDOS = {
-    "auxiliar",
-    "pasantia",
-    "movilidad",
-    "beca_credito",
-    "investigacion",
-    "concurso",
-}
-
-# Catálogo controlado de programas y su área de conocimiento derivada
-PROGRAMA_A_AREA = {
-    "Ingeniería de Sistemas y Computación": "Ingeniería y Tecnología",
-    "Ingeniería Industrial": "Ingeniería y Tecnología",
-    "Ingeniería Mecánica": "Ingeniería y Tecnología",
-    "Ingeniería Civil": "Ingeniería y Tecnología",
-    "Ingeniería Electrónica": "Ingeniería y Tecnología",
-    "Ingeniería Eléctrica": "Ingeniería y Tecnología",
-    "Ingeniería Química": "Ingeniería y Tecnología",
-    "Ingeniería Agrícola": "Ingeniería y Tecnología",
-    "Ingeniería Mecatrónica": "Ingeniería y Tecnología",
-    "Maestría en Ingeniería - Ingeniería de Sistemas y Computación": "Ingeniería y Tecnología",
-    "Diseño Gráfico": "Artes y Diseño",
-    "Enfermería": "Ciencias de la Salud",
-    "Estadística": "Ciencias Exactas y Naturales",
-    "Antropología": "Ciencias Humanas y Sociales",
-}
-
-AREAS_CONOCIMIENTO_VALIDAS = set(PROGRAMA_A_AREA.values()) | {
-    "Ciencias Económicas",
-    "Derecho y Ciencias Políticas",
-    "Ciencias Agrarias",
-}
+SEDES_NORM = {normalizar(k) for k in SEDES.values()}
 
 COLUMNAS_BASE = [
     "perfil_id",
@@ -121,9 +76,9 @@ def validar_perfiles_df(df: pd.DataFrame, exigir_interes_reales: bool = True) ->
 
         # Sede (exige tilde y capitalización estándar: Bogotá, Medellín...)
         if not _es_vacio(row["sede"]):
-            sede = str(row["sede"]).strip()
-            if sede not in SEDES_VALIDAS:
-                errores.append(f"{prefijo}: 'sede' inválida ({sede!r}). Use acentos oficiales: {sorted(SEDES_VALIDAS)}")
+            sede = normalizar(row["sede"])
+            if sede and sede not in SEDES_NORM:
+                errores.append(f"{prefijo}: 'sede' inválida ({sede!r}). Use acentos oficiales: {sorted(v for v in SEDES.values())}")
 
         # Nivel
         if not _es_vacio(row["nivel"]):
@@ -133,13 +88,14 @@ def validar_perfiles_df(df: pd.DataFrame, exigir_interes_reales: bool = True) ->
 
         # Programa y consistencia con área de conocimiento
         if not _es_vacio(row["programa"]):
-            prog = str(row["programa"]).strip()
-            if prog not in PROGRAMA_A_AREA:
+            PROGRAMA_A_AREA_NORM = {normalizar(k): v for k, v in PROGRAMA_A_AREA.items()}
+            prog = normalizar(row["programa"])
+            if prog and prog not in PROGRAMA_A_AREA_NORM:
                 errores.append(f"{prefijo}: 'programa' no está en catálogo ({prog!r}). Revise tildes/mayúsculas.")
-            elif not _es_vacio(row["area_conocimiento"]):
+            elif prog and not _es_vacio(row["area_conocimiento"]):
                 area = str(row["area_conocimiento"]).strip()
-                area_esperada = PROGRAMA_A_AREA[prog]
-                if area != area_esperada:
+                area_esperada = PROGRAMA_A_AREA_NORM[prog]
+                if normalizar(row["area_conocimiento"]) != normalizar(area_esperada):
                     errores.append(
                         f"{prefijo}: 'area_conocimiento' ({area!r}) no coincide con la derivada de '{prog}' ({area_esperada!r})."
                     )
