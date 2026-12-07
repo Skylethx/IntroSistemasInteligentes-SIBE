@@ -21,7 +21,7 @@ PERFILES = pd.DataFrame(
     [
         {"perfil_id": "R1", "sede": "Bogota", "nivel": "pregrado", "programa": "Ingenieria de Sistemas y Computacion",
          "semestre": 7, "avance_pct": 70, "papa": 4.6, "semestres_para_graduarse": 3,
-         "tipos_de_interes": "pasantia|auxiliar", "areas_tematicas": "datos|inteligencia artificial",
+         "tipos_de_interes": "pasantia|auxiliar", "areas_tematicas": "datos|inteligencia_artificial",
          "modalidad_preferida": "remoto", "necesita_remuneracion": "si"},
         {"perfil_id": "S1", "sede": "Medellin", "nivel": "pregrado", "programa": "Ingenieria Civil",
          "semestre": 2, "avance_pct": 15, "papa": 3.2, "semestres_para_graduarse": 8},
@@ -30,7 +30,7 @@ PERFILES = pd.DataFrame(
 
 
 def conv(**kw):
-    base = {"id": "c1", "grupo_dup": "dup_a", "asunto": "Pasantía en datos", "texto_limpio": "Trabajo con datos e inteligencia artificial.",
+    base = {"id": "c1", "grupo_dup": "dup_a", "asunto": "Pasantía en datos", "texto_limpio": "Trabajo con analisis de datos e inteligencia artificial.",
             "fecha_cierre": "", "nivel": "", "programas": "", "avance_min": "", "avance_max": "", "papa_min": "",
             "semestre": "", "tipo_oportunidad": "", "modalidad": "", "apoyo_economico": ""}
     base.update(kw)

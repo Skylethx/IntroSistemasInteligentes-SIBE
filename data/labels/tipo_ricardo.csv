@@ -1,0 +1,130 @@
+id,muestra,tipo,nota
+mail_f097077c6a0c83a5,calibracion,evento,Jornada de Socialiacion para docentes para Editorial UNAL
+mail_842234e037102652,calibracion,evento,Jornada de Socializacion de propuesta de reforma del Sistema Nacional de Becas de Posgrado
+mail_3f1222cec8129f91,calibracion,convocatoria_abierta,Varias convocatorias: concurso de fotografia y concurso de capitulos para un libro
+mail_602d93596f72bd93,calibracion,otro,Mensaje sobre los becarios docentes para difusion de faltas administrativas
+mail_5f0515e4148f8e02,calibracion,boletin,"Boletin informativo de la DIB, incluye convocatorias, asi como eventos y noticias"
+mail_314d949182cd8da5,calibracion,convocatoria_abierta,"Convocatoria de estudiante auxiliar, dado que no tiene informacion en los campos ni el texto, se asume que se trata de una imagen"
+mail_fcb835aee64d975c,calibracion,evento,Invitacion a sesion del CNRE
+mail_ec6ae3af0b9e70fd,calibracion,otro,Difusion de propuesta de decanatura de una profesora
+mail_6d104fc120a84280,calibracion,convocatoria_abierta,Convocatoria a concurso de proyectos y acompañamiento de emprendimiento posterior
+mail_ed551f49190288fc,calibracion,convocatoria_abierta,Convocatoria a cursos sobre estudos coreanos
+mail_a89cdf8fc40f6dd8,calibracion,convocatoria_abierta,Convocatoria a poyo alimentario en comedores externos para pregrado
+mail_8c8910d7b6daceb7,calibracion,resultado,Resultado de convocatoria para apoyos economicos de movilidad internacional
+mail_e288d6420be0e847,calibracion,convocatoria_abierta,Convocatoria a cruso de ingles intensivo
+mail_286d690716ad63b3,calibracion,convocatoria_abierta,Convocatoria de Movilidad a China
+mail_c3b84aebd73bc06f,calibracion,boletin,Boletin Informativo de SIUN
+mail_d27f57b11c779075,calibracion,otro,Posible convocatoria cuyo texto quedo cortado o simple correo masivo de la ORI para promover  sus servicios. Ambiguo
+mail_f36e42e15ac80441,calibracion,otro,Difusion de pronunciamiento del Consejo de Facultad de Ingenieria
+mail_9a0e92e428e9c559,calibracion,convocatoria_abierta,Convocatoria a curso de ingles intensivo
+mail_b0796da3b7e215e6,calibracion,convocatoria_abierta,Convocatoria a programas deportivos de Bienestar
+mail_747b92a51eda8fcf,calibracion,convocatoria_abierta,Convocatoria de postulacion de puesto de trabajo remunerada para recien egresados
+mail_bcd93a090dc0483c,calibracion,convocatoria_abierta,Convocatoria de Movilidad hacia Turquia de la DRE
+mail_4dc24addb431c23e,calibracion,otro,Comunicado del Consejo Superior Universitario
+mail_ecce2d692d1b94a5,calibracion,evento,Convocatoria de preinscripcion a curso de modelos de enfermedades
+mail_5373f0c3330223fd,calibracion,convocatoria_abierta,Convocatori a postulaciones de representacion estudiantil para el Comite de Asuntos de Genero de Sede
+mail_f39eecd9d22cf7ab,calibracion,otro,"Comunicado de la MECUN, con texto cortado o sin informacion extraida correctamente"
+mail_1549e79839837e39,calibracion,convocatoria_abierta,Convocatoria a Apoyos de Movilidad CEF por la DRE
+mail_b3d9c22456e85b3b,calibracion,otro,"Convocatoria a financiacion de movilidad interna entre sedes con texto cortado, no extraido o con una imagen"
+mail_75ce371ff97973fc,calibracion,convocatoria_abierta,Convocatoria a estudiante auxiliar para programas EXPLORA UN MUNDO e INTENSIVE ENGLISH
+mail_8f158b877f170942,calibracion,boletin,Boletin Informativo de la DIB
+mail_4302940c562dfed2,calibracion,otro,Difusion sobre plazos de corresponsabilidad
+mail_ce0f9930c9584d20,filtrada,boletin,
+mail_c80eb20ad2836dac,filtrada,convocatoria_abierta,etapa de prueba de selección de estudiante auxiliar
+mail_2966eb458bd10fce,filtrada,boletin,
+mail_24dcc6a0a081fcc0,filtrada,evento,oferta de cursos con preinscripción
+mail_97a73cd12ea6fdfd,filtrada,evento,webinar informativo sobre una convocatoria
+mail_5f8011a107a945b6,filtrada,otro,información insuficiente: el cuerpo no contiene la convocatoria ni señal de apertura
+mail_10ccbda446a9bf3a,filtrada,convocatoria_abierta,
+mail_89f7269d88f7548e,filtrada,convocatoria_abierta,
+mail_698ba7c0870dcd1a,filtrada,otro,información insuficiente: el cuerpo solo contiene el pie de reenvío
+mail_985fca27c1204d34,filtrada,evento,sesiones de orientación para postularse a posgrados; no es la convocatoria de admisión
+mail_f69f6360129ec4ab,filtrada,convocatoria_abierta,
+mail_c047af1182e2828e,filtrada,evento,
+mail_abcb04f100a0fc7b,filtrada,otro,aclaración y pronunciamiento institucional
+mail_5823ab3247c52887,filtrada,convocatoria_abierta,
+mail_cb4844c84f5ed0c4,filtrada,otro,
+mail_8c768483044694d1,filtrada,otro,confirmación automática de recepción de formulario
+mail_eafe15aa3e43d6fd,filtrada,convocatoria_abierta,proceso de selección de estudiante auxiliar en etapa de prueba
+mail_c5e82c463debe049,filtrada,convocatoria_abierta,
+mail_4eef165cfd06ffc0,filtrada,evento,asignatura/curso con inscripción; la guía clasifica los cursos como evento
+mail_8e5e12e129c10ed0,filtrada,evento,oferta de cursos y diplomados
+mail_ba77105516488a8f,filtrada,convocatoria_abierta,proceso de admisión a maestrías con recepción de solicitudes
+mail_b4798fd89741d4fd,filtrada,evento,
+mail_e27ca15b8d9aae94,filtrada,convocatoria_abierta,
+mail_fa2c191298e16b62,filtrada,otro,
+mail_b9e53855b43cac67,filtrada,resultado,
+mail_005c027d7882171e,filtrada,convocatoria_abierta,
+mail_43a141643d5ad857,filtrada,convocatoria_abierta,
+mail_58878efd8c7a9fb3,filtrada,otro,mensaje institucional informativo
+mail_b731d0b6c554c662,filtrada,otro,
+mail_5cb39730b8c630fc,filtrada,evento,
+mail_6f1314800f21d2ef,filtrada,otro,información insuficiente: cuerpo vacío y asunto sin señal de apertura
+mail_d2ee1396ad4f9fd3,filtrada,convocatoria_abierta,información sobre convocatoria concreta de crédito ICETEX 2027-1
+mail_588b331e8a11690c,filtrada,evento,
+mail_5a4479a6c64a1140,filtrada,convocatoria_abierta,
+mail_f9f343644e6761da,filtrada,convocatoria_abierta,
+mail_06a98b6ac5bfb23f,filtrada,boletin,difusión de varias oportunidades y eventos de la ORI
+mail_55d7ff81ff3302cd,filtrada,convocatoria_abierta,
+mail_278c025cc540f587,filtrada,convocatoria_abierta,
+mail_7327331f5d639847,filtrada,boletin,
+mail_654a90db459a1cd3,filtrada,boletin,
+mail_11aae349e3547991,filtrada,convocatoria_abierta,proceso de elección con calendario de inscripción
+mail_012fbd148b4e8e7d,filtrada,boletin,
+mail_95410da194a7f5ce,filtrada,otro,alerta y pronunciamiento institucional
+mail_005babffbd6e6e7a,filtrada,convocatoria_abierta,convocatoria de voluntariado
+mail_6518b8ecea6ad793,filtrada,convocatoria_abierta,
+mail_b41d830e87e46caf,filtrada,boletin,
+mail_74156384cda14285,filtrada,convocatoria_abierta,
+mail_96da161871a96e2e,filtrada,convocatoria_abierta,concurso de muralismo
+mail_7c80df67edb48d71,filtrada,boletin,
+mail_66c0daceb4d94555,filtrada,otro,pronunciamiento del Consejo de Facultad
+mail_686150c64d70985d,filtrada,boletin,"newsletter con varias secciones, logros, eventos y convocatorias"
+mail_d0472787f486ed10,filtrada,convocatoria_abierta,
+mail_9af73a873bfdaffb,filtrada,convocatoria_abierta,
+mail_0774ef765594433b,filtrada,otro,aviso administrativo sobre cambio de modalidad de una clase
+mail_6c88b16215e9639e,filtrada,evento,
+mail_04b85351d49d6127,filtrada,boletin,
+mail_98e48d723ef642f8,filtrada,otro,
+mail_f99c3defdb887a0d,filtrada,convocatoria_abierta,
+mail_77696ad89ffd403d,filtrada,convocatoria_abierta,
+mail_97cd8a213a365a82,filtrada,otro,comunicado/pliego de exigencias de asamblea estudiantil
+mail_1d3b02def522774d,filtrada,convocatoria_abierta,
+mail_4601ac1ef1487f91,filtrada,convocatoria_abierta,anuncio que informa que Nu Bank abrió una convocatoria para prácticas
+mail_4e9e78ed9ca0a314,filtrada,resultado,
+mail_04d2dd6198370811,filtrada,convocatoria_abierta,invitación a enviar artículos para una edición de revista con plazo
+mail_40f39988ab8bb844,filtrada,convocatoria_abierta,
+mail_8c39d1c28881912b,filtrada,convocatoria_abierta,
+mail_cb431cc15d6656f3,filtrada,convocatoria_abierta,
+mail_d91f56462dae7631,filtrada,resultado,modificación de la fecha de publicación de resultados
+mail_3bce2265989d823f,filtrada,otro,información insuficiente: cuerpo vacío y asunto sin señal de apertura
+mail_e33a4beb2daa46ff,filtrada,evento,curso internacional con preinscripción
+mail_864b43cd68e2b912,filtrada,otro,aviso informativo sobre el giro del apoyo de transporte
+mail_e875c302d7c25ce7,filtrada,convocatoria_abierta,
+mail_94d9504c10c0fc24,filtrada,otro,artículo de opinión sobre el proceso constituyente
+mail_c0727189616f551e,filtrada,convocatoria_abierta,
+mail_16cbf249f65362fd,sin_filtro,evento,
+mail_1319778a1f175430,sin_filtro,otro,Aviso administrativo / técnico
+mail_ded4e0be2000b31a,sin_filtro,otro,Aviso administrativo
+mail_1a3f42dd55d2f6d3,sin_filtro,evento,Talleres con inscripción por correo
+mail_5b0f7757b5be2ccb,sin_filtro,otro,Encuesta institucional con sorteo
+mail_9c25d64f603edd33,sin_filtro,otro,Comunicado institucional
+mail_421ebb545bf6bb80,sin_filtro,otro,Pronunciamiento estudiantil
+mail_9c3f8e631318d8f8,sin_filtro,otro,Encuesta / formulario con sorteo
+mail_98e44e6f68803652,sin_filtro,otro,Pieza informativa institucional
+mail_5f993d65c9457a3e,sin_filtro,otro,Aviso administrativo de transporte
+mail_19448b1a5c0eeaa1,sin_filtro,evento,
+mail_3228ae3859fa7684,sin_filtro,evento,Sesión de socialización
+mail_e0f51ece1fce8dd5,sin_filtro,otro,Información insuficiente en cuerpo (remite a Instagram)
+mail_ed2c577a8636ca3c,sin_filtro,evento,Instancia de trabajo / conversación
+mail_804d3d9dd0f9ca62,sin_filtro,evento,Jornada de Biblioteca 24/7 con evento de apertura
+mail_1bf8369ef7194392,sin_filtro,otro,Pieza informativa sobre avance de política
+mail_347beae10233dafc,sin_filtro,boletin,Agenda cultural con múltiples eventos distintos
+mail_23b14508367d42ce,sin_filtro,otro,Comunicado de Rectoría
+mail_67a3732dccc4d367,sin_filtro,otro,Comunicado del Consejo de Sede
+mail_6af46b6e8c3ea030,sin_filtro,otro,Recordatorio de encuesta docente y trámites
+mail_2e54007554b94f09,sin_filtro,evento,
+mail_ed014b1db37e6ddd,sin_filtro,evento,
+mail_1ec39f7f8f2dbf69,sin_filtro,otro,Felicitación institucional
+mail_ed66b9c2349b190a,sin_filtro,otro,Comunicado de Rectoría
+mail_cff26cc93e4bbf56,sin_filtro,evento,

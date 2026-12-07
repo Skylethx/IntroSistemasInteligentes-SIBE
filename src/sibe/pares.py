@@ -40,6 +40,7 @@ from sibe.eligibility import (
     OK,
     evaluar_elegibilidad,
 )
+from sibe.areas import area_en_texto, lista_de_areas
 from sibe.schema import es_vacio, normalizar, parsear_fecha
 
 # Reglas de eligibility.py que se convierten en columnas.
@@ -126,7 +127,7 @@ def _tiene_apoyo(valor: Any) -> bool | None:
 
 def rasgos_interes(perfil, conv) -> dict[str, float]:
     tipos = _lista(perfil.get("tipos_de_interes"))
-    areas = _lista(perfil.get("areas_tematicas"))
+    areas = lista_de_areas(perfil.get("areas_tematicas"))
     modalidad_pref = normalizar(perfil.get("modalidad_preferida"))
     necesita = normalizar(perfil.get("necesita_remuneracion")) in VERDADERO
     tiene_intereses = bool(tipos or areas or modalidad_pref or not es_vacio(perfil.get("necesita_remuneracion")))
@@ -150,7 +151,7 @@ def rasgos_interes(perfil, conv) -> dict[str, float]:
 
     if areas:
         texto = normalizar(f"{conv.get('asunto') or ''} {str(conv.get('texto_limpio') or '')[:1500]}")
-        hallados = sum(a in texto for a in areas)
+        hallados = sum(area_en_texto(a, texto) for a in areas)
         out["areas_coinciden"] = min(hallados, MAX_AREAS) / MAX_AREAS
     return out
 

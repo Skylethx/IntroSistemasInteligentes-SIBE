@@ -1,0 +1,15 @@
+id,fecha_cierre,nivel,programas,avance_min,avance_max,papa_min,semestre,tipo_oportunidad,requisitos_en_cuerpo,nota
+mail_3f1222cec8129f91,2026-11-26,todos,todos,NA,NA,NA,NA,concurso,solo_enlace,Varias convocatorias: concurso de fotografia y concurso de capitulos para un libro
+mail_314d949182cd8da5,2026-07-27,NA,NA,NA,NA,NA,NA,auxiliar,solo_enlace,"Convocatoria de estudiante auxiliar, dado que no tiene informacion en los campos ni el texto, se asume que se trata de una imagen"
+mail_6d104fc120a84280,2026-04-24,pregrado;posgrado,todos,NA,NA,NA,NA,concurso,si,Convocatoria a concurso de proyectos y acompañamiento de emprendimiento posterior
+mail_ed551f49190288fc,2026-09-03,pregrado;posgrado,todos,NA,NA,NA,NA,otro,solo_enlace,Convocatoria a cursos sobre estudos coreanos
+mail_a89cdf8fc40f6dd8,NA,pregrado,NA,NA,NA,NA,NA,otro,solo_enlace,Convocatoria a poyo alimentario en comedores externos para pregrado
+mail_e288d6420be0e847,2026-06-07,pregrado;posgrado,todos,NA,NA,NA,NA,otro,si,Convocatoria a cruso de ingles intensivo
+mail_286d690716ad63b3,2026-11-03,todos,Ciencias Economicas;Ingenieria,NA,NA,NA,NA,movilidad,solo_enlace,Convocatoria de Movilidad a China
+mail_9a0e92e428e9c559,2026-06-07,pregrado;posgrado,todos,NA,NA,NA,NA,otro,si,Convocatoria a curso de ingles intensivo
+mail_b0796da3b7e215e6,NA,pregrado;posgrado,Ingenieria,NA,NA,NA,NA,otro,si,Convocatoria a programas deportivos de Bienestar
+mail_747b92a51eda8fcf,2026-09-21,NA,todos,100,NA,NA,NA,otro,si,Convocatoria de postulacion de puesto de trabajo remunerada para recien egresados
+mail_bcd93a090dc0483c,2026-12-14,pregrado;posgrado,Enfermeria,NA,NA,NA,NA,movilidad,si,Convocatoria de Movilidad hacia Turquia de la DRE
+mail_5373f0c3330223fd,2026-04-16,todos,todos,20,NA,NA,NA,otro,si,Convocatori a postulaciones de representacion estudiantil para el Comite de Asuntos de Genero de Sede
+mail_1549e79839837e39,2026-07-15,pregrado;posgrado,todos,NA,NA,4,NA,beca_credito,si,Convocatoria a Apoyos de Movilidad CEF por la DRE
+mail_75ce371ff97973fc,NA,NA,NA,NA,NA,NA,NA,auxiliar,solo_enlace,Convocatoria a estudiante auxiliar para programas EXPLORA UN MUNDO e INTENSIVE ENGLISH

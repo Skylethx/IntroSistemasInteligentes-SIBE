@@ -15,10 +15,10 @@ Para quien etiquete datos del proyecto. Léela entera antes de empezar (10 minut
 
 | Valor | Cuándo |
 |---|---|
-| `convocatoria_abierta` | Anuncia una oportunidad a la que pueden postular estudiantes (beca, pasantía, auxiliar, movilidad, crédito, investigación, concurso) y la postulación está abierta o no dice cierre. |
+| `convocatoria_abierta` | Anuncia una oportunidad a la que pueden postular estudiantes (beca, pasantía, auxiliar, movilidad, crédito, investigación, concurso) y la postulación está abierta o no dice cierre. Solo importa la **fecha de cierre**: si la convocatoria empieza después de la fecha del correo, sigue siendo abierta (ver «Reglas aclaradas en la calibración»). |
 | `convocatoria_cerrada` | Es una convocatoria, pero el correo dice que ya cerró, o la fecha de cierre es anterior a la fecha del correo. |
 | `resultado` | Publica resultados, ganadores, listas de admitidos o aclaraciones sobre una convocatoria. |
-| `evento` | Sesión, charla, congreso o taller. No es una oportunidad de postulación. |
+| `evento` | Sesión, charla, congreso, taller, **curso o serie de charlas de varios días con preinscripción**, o jornada de socialización. No es una oportunidad de postulación. |
 | `boletin` | Varias noticias o convocatorias en un solo mensaje. |
 | `otro` | Todo lo demás (publicidad, avisos administrativos, spam). |
 
@@ -26,7 +26,7 @@ Para quien etiquete datos del proyecto. Léela entera antes de empezar (10 minut
 - Un correo con **dos o más convocatorias** de un mismo remitente (por ejemplo, dos de estudiante auxiliar) es `convocatoria_abierta`, y en `nota` escribe «varias». Un boletín que mezcla temas es `boletin`.
 - Una convocatoria **solo para docentes o posgrado** sigue siendo `convocatoria_abierta`: la elegibilidad se mide aparte.
 - **Información general** de una entidad (por ejemplo, el ICETEX con alternativas de financiación) cuenta como `convocatoria_abierta` si invita a postular o consultar una convocatoria concreta de un periodo. Si solo describe la entidad, es `otro`.
-- Un correo casi vacío con un enlace («Se encuentra abierta la convocatoria…, conoce los detalles aquí») es `convocatoria_abierta`.
+- Un correo casi vacío con un enlace («Se encuentra abierta la convocatoria…, conoce los detalles aquí») es `convocatoria_abierta` **si el asunto o el cuerpo dicen que está abierta o dan un plazo**. Si no hay ninguna señal de apertura, es `otro` (ver reglas aclaradas).
 - **Cierre ya pasado:** compara con la fecha del propio correo, no con la de hoy. Si el correo no trae cierre, es abierta.
 - Si es una **respuesta o reenvío** de otra convocatoria, etiquétalo igual que el original.
 
@@ -54,7 +54,7 @@ Usa `NA` si el texto **no lo dice**. Nunca adivines. «No dice» es una respuest
 
 ## Etiqueta D: relevancia por perfil (perfiles reales y sintéticos)
 
-Se guarda en `data/labels/relevancia_<tu_nombre>.csv` con las columnas `perfil_id`, `id_convocatoria`, `elegible`, `interesa`, `etiquetador`, `nota`. Los perfiles están definidos en `data/profiles/` (`perfiles_sinteticos.csv` y `perfiles_reales.csv`; campos y valores en `GUIA_DEL_PROYECTO.md`, sección 6).
+Se guarda en `data/labels/relevancia_<perfil>.csv` (el perfil, `R1`…`R3` o `S1`…`S8`, va en el nombre del archivo) con las columnas `id`, `elegible`, `interesa`, `etiquetador`, `nota`. No se escribe a mano: se etiqueta en la hoja y se exporta con `python -m sibe.ingest.exportar_etiquetas` (ver `docs/flujo_etiquetado.md`). Los perfiles están definidos en `data/profiles/` (`perfiles_sinteticos.csv` y `perfiles_reales.csv`; campos y valores en `GUIA_DEL_PROYECTO.md`, sección 6).
 
 Dos etiquetas por convocatoria, **independientes**:
 
@@ -72,6 +72,40 @@ Dos etiquetas por convocatoria, **independientes**:
 - **Perfiles sintéticos (S1..S8):** etiqueta **solo `elegible`** y deja `interesa` vacío. Su interés no es real y no se mide.
 - **Lee el texto de la convocatoria para decidir `elegible`.** No uses lo que predice el código ni la fila de la hoja ya mapeada: si lo haces, las reglas se evaluarían a sí mismas.
 - Los sintéticos se etiquetan sobre un **subconjunto común de unas 20 convocatorias** (incluye las de prueba, que se etiquetan una sola vez y no se tocan al desarrollar).
+
+## Reglas aclaradas en la calibración (6 de diciembre de 2026)
+
+Salen de los 4 desacuerdos de los 30 correos compartidos (acuerdo en `tipo`: 87–93 %, kappa 0,81–0,91) y de las etiquetas consensuadas. Valen para todo el etiquetado que sigue.
+
+### Etiqueta A
+
+1. **`convocatoria_abierta` se decide solo con la fecha de cierre.** Si el correo dice que la convocatoria empieza después de la fecha del correo (por ejemplo, el correo es del 12 de junio y empieza el 15), sigue siendo `convocatoria_abierta`. La fecha de inicio no cuenta. Si el cierre es anterior a la fecha del correo, es `convocatoria_cerrada`.
+   *Caso:* «Programa Intensive English», correo del 28 de mayo, preinscripción del 1 al 7 de junio → abierta, `fecha_cierre = 2026-06-07`.
+2. **`evento` incluye cursos y series de charlas de varios días con preinscripción.** Un curso internacional de 11 días, de 8:00 a. m. a 6:00 p. m., con preinscripción, es `evento`, aunque se llame «curso abierto». Las **jornadas de socialización o sesiones informativas** de una convocatoria, de una reforma o de un comité también son `evento`: el correo anuncia la sesión, no la postulación.
+   *Casos:* curso «Decoding Host-Pathogen Interactions…» → evento; socialización de convocatorias Editorial UNAL → evento; sesión del CNRE → evento.
+3. **Información insuficiente → `otro`.** Si el correo no trae texto útil (cuerpo vacío o cortado, o el contenido está en una imagen que no vemos) y ni el asunto ni el cuerpo dan una **señal de apertura** (palabras como «abierta», «inscripciones», «postúlate», «quedan pocas horas», o un plazo), se etiqueta `otro`. No se supone que el adjunto contiene una convocatoria: no es verificable ni hay garantía de que otro correo igual lo sea.
+   *Casos:* «Convocatoria de financiación de movilidad interna entre Sedes 2026-1S» con el cuerpo vacío → otro. «Recordatorio: Convocatoria Estudiante Auxiliar… ¡Postúlate antes del 27 de julio!» con el cuerpo vacío → **abierta**, porque el asunto trae la señal y el plazo.
+4. **El asunto cuenta como texto del correo.** Se puede sacar `fecha_cierre`, `tipo_oportunidad` y otros campos del asunto.
+5. **`boletin`:** los boletines institucionales con varias secciones (DIB, SIUN) son `boletin`, aunque incluyan convocatorias con fecha. Para campos no se extraen.
+6. **`resultado`:** también lo es un aviso o adenda que solo informa cuándo se publicarán los resultados de una convocatoria.
+7. **`otro`:** comunicados y pronunciamientos institucionales (Consejo Superior, consejos de facultad), mensajes de representaciones estudiantiles, difusión de campañas o propuestas de decanatura, y avisos a beneficiarios sobre obligaciones (por ejemplo, la corresponsabilidad).
+8. **Un correo con varias convocatorias y una sola fecha:** se anota esa fecha en `fecha_cierre` y se escribe «varias» en `nota`.
+
+### Etiqueta B
+
+- **`fecha_cierre`**: sin hora (solo AAAA-MM-DD). Si el correo trae una fecha para quien se postula y otra interna de la institución (nominación), se usa la del postulante. En una preinscripción, es el último día de la preinscripción.
+- **Si cambias un correo de abierta a otra clase, borra sus campos** (o déjalos todos en `NA`). Una fila de campos solo se conserva si el correo es `convocatoria_abierta`.
+
+### Campos B: criterios decididos tras la calibración
+
+- **`programas`**: `todos` si el correo dice a quién va dirigido sin nombrar programas, facultades o áreas («estudiantes de pregrado y posgrado»); los programas nombrados, separados por `;`; `NA` solo si el correo no dice a quién va dirigido (cuerpo vacío o solo enlace).
+- **`requisitos_en_cuerpo`**: `si` si el cuerpo trae al menos un requisito decisivo (nivel, programa, avance, promedio, cargos); `solo_enlace` si remite a un enlace o adjunto para conocerlos.
+- **`tipo_oportunidad`** se refiere a la actividad. Una movilidad es `movilidad`, **salvo que exija tener ya la movilidad aprobada** (aceptación en la universidad de destino): entonces es un apoyo económico y va como `beca_credito` (caso CEF–Francia). Una contratación para recién egresados es `otro`.
+- **Convocatorias para egresados:** `nivel = NA`, `avance_min = 100`, y «solo egresados» en `nota`. No se usa `todos`, porque las reglas de elegibilidad marcarían elegible a un estudiante.
+
+### Por confirmar
+
+- [ ] **Audiencia mixta** (estudiantes, docentes y personal administrativo): `nivel = todos`, y `avance_min` y `papa_min` se anotan solo si el requisito es para la parte estudiantil, con la aclaración en `nota`.
 
 ## Verificación de calidad
 

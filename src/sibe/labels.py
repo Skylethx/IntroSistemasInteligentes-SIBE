@@ -34,7 +34,7 @@ from sibe.schema import (
     parsear_fecha,
 )
 
-NIVELES_CAMPOS = {"pregrado", "posgrado", "docente", "todos"}
+NIVELES_CAMPOS = {"pregrado", "posgrado", "docente", "docentes", "todos"}
 
 
 def _leer_csv(ruta: Path) -> pd.DataFrame:
@@ -219,3 +219,62 @@ def conflictos_por_grupo(
                 }
             )
     return pd.DataFrame(filas, columns=["grupo_dup", "ids", "valores", "mismo_id"])
+
+
+def resumen_calibracion(directorio: str | Path, corpus: Optional[pd.DataFrame] = None, splits: Optional[pd.DataFrame] = None) -> str:
+    """Texto con problemas de formato, acuerdo en `tipo` y `fecha_cierre` por pareja y desacuerdos."""
+    out: list[str] = []
+    tipo, p1 = cargar_tipo(directorio)
+    campos, p2 = cargar_campos(directorio)
+    rel, p3 = cargar_relevancia(directorio)
+    problemas = p1 + p2 + p3
+    out.append(f"Archivos: {tipo['archivo'].nunique() if len(tipo) else 0} de tipo, "
+               f"{campos['archivo'].nunique() if len(campos) else 0} de campos, "
+               f"{rel['archivo'].nunique() if len(rel) else 0} de relevancia")
+    out.append(f"Problemas de formato: {len(problemas)}")
+    out += [f"  - {p}" for p in problemas[:30]]
+    for nombre, df, col in (("tipo", tipo, "tipo"), ("fecha_cierre", campos, "fecha_cierre")):
+        if df.empty:
+            continue
+        res, desac = acuerdo_entre_etiquetadores(df, col)
+        out.append(f"\nAcuerdo en {nombre} (ids que etiquetaron ambos):")
+        for (a, b), r in res.items():
+            kappa = "n/d" if r["kappa"] != r["kappa"] else f"{r['kappa']:.2f}"
+            out.append(f"  {a} vs {b}: n={r['n']}, acuerdo={r['acuerdo']:.0%}, kappa={kappa}")
+        if len(desac):
+            out.append(f"  Desacuerdos en {nombre}:")
+            out += [f"    {r['id']}  ({r['pareja']})" for r in desac.to_dict("records")[:40]]
+    if len(tipo):
+        from sibe.detector import consolidar_tipo
+
+        unico, conflictos = consolidar_tipo(tipo)
+        out.append(f"\nTipo etiquetado: {len(unico)} ids con una etiqueta ({len(conflictos)} en conflicto, sin contar)")
+        out += [f"  {t}: {n}" for t, n in unico["tipo"].value_counts().items()]
+        if splits is not None:
+            from sibe.split import positivos_en_prueba
+
+            pp = positivos_en_prueba(splits, unico)
+            out.append("Convocatorias abiertas por partición (en prueba conviene >= 15):")
+            out += [f"  {k}: {v['positivos']} abiertas de {v['etiquetados']} etiquetados" for k, v in pp.items()]
+    if corpus is not None and len(tipo):
+        conf = conflictos_por_grupo(tipo, corpus)
+        out.append(f"\nGrupos de duplicados con etiquetas de tipo distintas: {len(conf)}")
+        out += [f"  {r['grupo_dup']}: {r['valores']} ids={r['ids']}" for r in conf.to_dict("records")[:20]]
+    return "\n".join(out)
+
+
+def main(argv: Optional[list[str]] = None) -> None:
+    import argparse
+
+    p = argparse.ArgumentParser(description="Revisa las etiquetas de data/labels/ y compara etiquetadores.")
+    p.add_argument("--etiquetas", default="data/labels")
+    p.add_argument("--corpus", default="data/processed/corpus.csv")
+    p.add_argument("--splits", default="data/splits.csv")
+    a = p.parse_args(argv)
+    corpus = pd.read_csv(a.corpus, dtype=str, keep_default_na=False) if Path(a.corpus).exists() else None
+    splits = pd.read_csv(a.splits, dtype=str, keep_default_na=False) if Path(a.splits).exists() else None
+    print(resumen_calibracion(a.etiquetas, corpus, splits))
+
+
+if __name__ == "__main__":
+    main()

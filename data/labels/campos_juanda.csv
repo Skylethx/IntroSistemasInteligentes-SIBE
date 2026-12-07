@@ -1,0 +1,15 @@
+id,fecha_cierre,nivel,programas,avance_min,avance_max,papa_min,semestre,tipo_oportunidad,requisitos_en_cuerpo,nota
+mail_3f1222cec8129f91,2026-11-26,pregrado;posgrado,todos,NA,NA,NA,NA,concurso,solo_enlace,
+mail_314d949182cd8da5,2026-07-27,NA,NA,NA,NA,NA,NA,auxiliar,solo_enlace,"Convocatoria de estudiante auxiliar, no hay datos de los requisitos en el cuerpo del correo, deben estar en una imagen o archivo externo"
+mail_6d104fc120a84280,2026-04-24,pregrado;posgrado,todos,NA,NA,NA,NA,concurso,si,Convocatoria a concurso de proyectos y emprendimientos con acompañamiento
+mail_ed551f49190288fc,2026-09-03,pregrado;posgrado,todos,NA,NA,NA,NA,otro,solo_enlace,Convocatoria para curasar asignaturas virtuales sobre estudios coreanos
+mail_a89cdf8fc40f6dd8,NA,Pregrado,todos,NA,NA,NA,NA,otro,solo_enlace,Convocatoria a apoyos alimentarios para estudiantes de pregrado
+mail_e288d6420be0e847,2026-06-07,pregrado;posgrado,todos,NA,NA,NA,NA,otro,si,Convocatoria para el programa Intensive English
+mail_286d690716ad63b3,2026-11-03,todos,Ciencias economicas e Ingenieria,NA,NA,NA,NA,movilidad,si,Convocatoria de movilidad academica en China
+mail_9a0e92e428e9c559,2026-06-07,pregrado;posgrado,todos,NA,NA,NA,NA,otro,si,Convocatoria para el programa Intensive English
+mail_b0796da3b7e215e6,NA,pregrado;posgrado,Ingenieria,NA,NA,NA,NA,otro,si,Convocatoria/mensaje informativo sobre los progreamas deportivos
+mail_747b92a51eda8fcf,2026-09-21,NA,todos,100,NA,NA,NA,otro,si,Convocatoria para apoyos logisticos y administrativos para recien egresados de la universidad
+mail_bcd93a090dc0483c,2026-12-14,pregrado;posgrado,Enfermeria,NA,NA,NA,NA,movilidad,si,Movilidad academica hacia Turquia para estudiantes con conocimientos en Enfermeria
+mail_5373f0c3330223fd,2026-04-16,pregrado;posgrado,todos,20,NA,NA,NA,otro,si,"Convocatoria para la representacion estudiantil, docente y suplente de representacion administrativa ante el comite de asuntos de genero"
+mail_1549e79839837e39,2026-07-15,pregrado;posgrado,TOdos,NA,NA,4,NA,movilidad,si,Convocatoria para apoyos a la movilidad academica hacia francia
+mail_75ce371ff97973fc,NA,NA,NA,NA,NA,NA,NA,auxiliar,NA,"Recordatorio convocatoria estudiante auxiliar EXPLORA UN MUNDO e INTENSIVE ENGLISH, es un hilo de correos, la informacion no se encuentra en este"
