@@ -314,6 +314,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     p.add_argument("--etiquetas", default="data/labels")
     p.add_argument("--splits", default="data/splits.csv")
     p.add_argument("--recall-objetivo", type=float, default=RECALL_OBJETIVO)
+    p.add_argument("--errores", action="store_true", help="Lista los falsos positivos y negativos en prueba (para el informe).")
     a = p.parse_args(argv)
 
     corpus = pd.read_csv(a.corpus, dtype=str, keep_default_na=False)
@@ -327,6 +328,21 @@ def main(argv: Optional[list[str]] = None) -> None:
     res = evaluar_detectores(df, a.recall_objetivo)
     cols = ["modelo", "n", "tp", "fp", "fn", "tn", "precision", "recall", "f1", "exactitud"]
     print(res[cols].round(3).to_string(index=False))
+    print("\nIntervalos del 95 % (bootstrap por grupos de duplicados):")
+    for r in res.to_dict("records"):
+        print(f"  {r['modelo']}: recall {r['recall']:.2f} [{r['recall_ic_bajo']:.2f}, {r['recall_ic_alto']:.2f}]"
+              f"  precisión {r['precision']:.2f} [{r['precision_ic_bajo']:.2f}, {r['precision_ic_alto']:.2f}]"
+              f"  F1 {r['f1']:.2f} [{r['f1_ic_bajo']:.2f}, {r['f1_ic_alto']:.2f}]")
+    print(f"  (positivos en prueba: {res.attrs['positivos_prueba']})")
+    if a.errores:
+        te = df[df["particion"] == "prueba"].reset_index(drop=True)
+        pred = res.attrs["modelo_logistico"].predict(te)
+        print("\nERRORES del logístico en prueba (solo para el informe; no se cambia el modelo después de verlos):")
+        for nombre, mask in (("Falsos negativos (abierta que no detectó)", (te["y"] == 1) & (pred == 0)),
+                             ("Falsos positivos (dijo abierta y no lo era)", (te["y"] == 0) & (pred == 1))):
+            print(f"  {nombre}: {int(mask.sum())}")
+            for r in te[mask].itertuples():
+                print(f"    {r.id}  [{r.tipo}]  {str(r.asunto)[:80]}")
     pos, neg = res.attrs["modelo_logistico"].terminos_influyentes(10)
     print("\nTérminos hacia «abierta»:", [t for t, _ in pos])
     print("Términos hacia «no»:     ", [t for t, _ in neg])

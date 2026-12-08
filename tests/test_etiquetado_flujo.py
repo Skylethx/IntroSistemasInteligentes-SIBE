@@ -200,3 +200,39 @@ def test_main_fase2_de_extremo_a_extremo(tmp_path, capsys):
     hoja.to_csv(tmp_path / "R1_hecha.csv", index=False)
     exportar_main([str(tmp_path / "R1_hecha.csv"), "--etiquetador", "ana", "--salida", str(labels)])
     assert len(cargar_relevancia(labels)[0]) == 5
+
+
+def test_resumen_incluye_campos_y_relevancia(tmp_path):
+    labels = tmp_path / "labels"
+    exportar_hoja(hoja_calibracion(["convocatoria_abierta", "evento", "convocatoria_abierta"]), "ana", labels)
+    rel = pd.DataFrame({"perfil_id": "R1", "id": [f"r{i}" for i in range(12)], "elegible": ["si"] * 12,
+                        "interesa": ["si"] * 8 + ["no"] * 4, "nota": ""})
+    exportar_hoja(rel, "ana", labels)
+    rel2 = pd.DataFrame({"perfil_id": "R2", "id": ["r0", "r1", "r2"], "elegible": ["si", "no", "no_se_sabe"], "interesa": ["si", "si", "si"], "nota": ""})
+    exportar_hoja(rel2, "ana", labels)
+    # un campo para un id que no es abierta
+    extra = pd.DataFrame([{"id": "m1", **{c: "" for c in CAMPOS}, "tipo_oportunidad": "otro", "requisitos_en_cuerpo": "si", "fecha_cierre": "NA", "nivel": "NA", "programas": "NA",
+                           "avance_min": "NA", "avance_max": "NA", "papa_min": "NA", "semestre": "NA"}])
+    exportar_hoja(extra, "ana", labels)
+    txt = resumen_calibracion(labels)
+    assert "Campos: 3 convocatorias" in txt and "Abiertas sin campos: 0 de 2" in txt and "AVISO: 1 ids con campos que no son" in txt
+    assert "R1: 12 pares; elegible si=12; interesa si=8, no=4" in txt
+    assert "R2: 3 pares" in txt and "al menos 5 de cada clase" in txt
+
+
+def test_corregir_etiqueta_de_relevancia(tmp_path):
+    from sibe.ingest.corregir_etiquetas import corregir
+
+    labels = tmp_path / "l"
+    for perfil in ("S1", "S2"):
+        exportar_hoja(pd.DataFrame({"perfil_id": perfil, "asignado_a": "integrante_1", "id": ["a", "b"],
+                                    "elegible": ["no_se_sabe", "si"], "nota": ""}), "ana", labels)
+    msgs = corregir(labels, ["s1", "S2", "S9"], "a", elegible="no", nota="solo docentes")
+    assert "S1: elegible 'no_se_sabe' -> 'no'" in msgs[0] and msgs[2].startswith("S9: no existe")
+    r = pd.read_csv(labels / "relevancia_S2.csv", dtype=str, keep_default_na=False).set_index("id")
+    assert r.loc["a", "elegible"] == "no" and r.loc["b", "elegible"] == "si" and r.loc["a", "nota"] == "solo docentes"
+    assert any("no está" in m for m in corregir(labels, ["S1"], "zzz", elegible="si"))
+    assert any("sintéticos no llevan" in m for m in corregir(labels, ["S1"], "a", elegible="si", interesa="si"))
+    with pytest.raises(ValueError):
+        corregir(labels, ["S1"], "a", elegible="quizas")
+    assert cargar_relevancia(labels)[1] == []

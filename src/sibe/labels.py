@@ -256,6 +256,41 @@ def resumen_calibracion(directorio: str | Path, corpus: Optional[pd.DataFrame] =
             pp = positivos_en_prueba(splits, unico)
             out.append("Convocatorias abiertas por partición (en prueba conviene >= 15):")
             out += [f"  {k}: {v['positivos']} abiertas de {v['etiquetados']} etiquetados" for k, v in pp.items()]
+    if len(campos):
+        ids_campos = set(campos["id"])
+        out.append(f"\nCampos: {len(ids_campos)} convocatorias con campos ({len(campos)} filas)")
+        out += [f"  {e}: {n} filas" for e, n in campos["etiquetador"].value_counts().items()]
+        if len(tipo):
+            from sibe.detector import consolidar_tipo
+
+            unico_c, _ = consolidar_tipo(tipo)
+            abiertas = set(unico_c.loc[unico_c["tipo"] == "convocatoria_abierta", "id"])
+            fuera = sorted(ids_campos - abiertas)
+            out.append(f"  Abiertas sin campos: {len(abiertas - ids_campos)} de {len(abiertas)}")
+            if fuera:
+                out.append(f"  AVISO: {len(fuera)} ids con campos que no son convocatoria_abierta (borre esas filas): {fuera[:10]}")
+    if len(rel):
+        out.append("\nRelevancia por perfil (pares etiquetados):")
+        for perfil, g in rel.groupby("perfil_id"):
+            el = g["elegible"].value_counts()
+            linea = f"  {perfil}: {len(g)} pares; elegible " + ", ".join(f"{k}={v}" for k, v in el.items())
+            if perfil.startswith("R"):
+                it = g.loc[g["interesa"] != "", "interesa"].value_counts()
+                linea += "; interesa " + (", ".join(f"{k}={v}" for k, v in it.items()) or "vacío")
+                if len(it) < 2 or it.min() < 5:
+                    linea += "  <- AVISO: el ranking necesita al menos 5 de cada clase"
+            out.append(linea)
+        sint = rel[rel["perfil_id"].str.startswith("S")]
+        if sint["perfil_id"].nunique() >= 2:
+            tabla = sint.pivot_table(index="id", columns="perfil_id", values="elegible", aggfunc="first")
+            tabla = tabla.dropna()
+            if len(tabla):
+                iguales = int((tabla.nunique(axis=1) == 1).sum())
+                out.append(f"  Sintéticos: {iguales} de {len(tabla)} convocatorias tienen la misma etiqueta de elegibilidad en todos los perfiles"
+                           + ("  <- AVISO: la etiqueta casi no depende del perfil" if iguales / len(tabla) > 0.8 else ""))
+        dup = rel.duplicated(["perfil_id", "id"]).sum()
+        if dup:
+            out.append(f"  AVISO: {dup} pares (perfil, id) repetidos")
     if corpus is not None and len(tipo):
         conf = conflictos_por_grupo(tipo, corpus)
         out.append(f"\nGrupos de duplicados con etiquetas de tipo distintas: {len(conf)}")

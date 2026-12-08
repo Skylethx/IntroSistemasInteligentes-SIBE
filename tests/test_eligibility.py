@@ -249,3 +249,18 @@ def test_evaluar_pares_forma_y_conteo():
     assert len(out) == 4
     fila = out[(out.perfil_id == "S6") & (out.id == "mail_asist")].iloc[0]
     assert fila.elegibilidad_pred == CUMPLE
+
+
+def test_pasantia_exige_aval_de_practicas():
+    from sibe.eligibility import evaluar_elegibilidad
+
+    conv = {"tipo_oportunidad": "pasantia", "requisitos_en_cuerpo": "si"}
+    con = evaluar_elegibilidad({"avalado_practicas": "si"}, conv)
+    sin = evaluar_elegibilidad({"avalado_practicas": "no"}, conv)
+    vacio = evaluar_elegibilidad({}, conv)
+    assert con.estado == "cumple" and sin.estado == "no_cumple" and vacio.estado == "no_se_sabe"
+    assert [r.campo for r in sin.razones] == ["practicas"] and "no se cumple" in sin.razones[0].detalle
+    # solo aplica a pasantías
+    assert evaluar_elegibilidad({"avalado_practicas": "no"}, {"tipo_oportunidad": "auxiliar", "requisitos_en_cuerpo": "si"}).estado == "cumple"
+    # el detalle (que puede ir al LLM) no lleva datos del perfil
+    assert "avalado=" not in sin.razones[0].detalle

@@ -253,19 +253,46 @@ _NIVEL_PATRONES = (
 )
 
 
+# «Auxiliares docentes» y «asistentes docentes» son cargos de estudiantes, no una convocatoria para docentes.
+_RE_CARGO_ESTUDIANTIL = re.compile(r"\b(?:auxiliar(?:es)?|asistentes?)\s+docentes?\b")
+# Cuándo «docentes» sí marca a quién va dirigida la convocatoria (y no una simple mención).
+_RE_DIRIGIDA_A_DOCENTES = re.compile(
+    r"\b(?:dirigid[oa]s?|destinad[oa]s?|exclusivamente|solo|solamente|para)\s+(?:a\s+)?(?:los\s+|las\s+)?(?:docentes|profesor(?:es|as)?)\b"
+    r"|\b(?:docentes|profesor(?:es|as)?)\s+(?:de\s+(?:planta|carrera)|ocasionales|de\s+catedra)\b"
+)
+
+
 def extraer_nivel(asunto: str, texto: str) -> Optional[Hallazgo]:
+    """Niveles que nombra el texto. Reglas que salieron de los errores de entrenamiento:
+
+    - «auxiliares/asistentes docentes» no cuenta como docentes;
+    - «docentes» solo, sin una frase que diga que va dirigida a ellos, se abstiene (es una mención);
+    - pregrado + posgrado + docentes juntos = abierta a todos.
+    """
     completo = f"{asunto}\n{texto}"[:1500]
     plano = _plano(completo)
+    plano_sin_cargos = _RE_CARGO_ESTUDIANTIL.sub(" ", plano)
     hallados, ev_ini, ev_fin = [], len(plano), 0
     for nombre, patron in _NIVEL_PATRONES:
-        m = patron.search(plano)
+        m = patron.search(plano_sin_cargos if nombre == "docentes" else plano)
         if m:
             hallados.append(nombre)
-            ev_ini, ev_fin = min(ev_ini, m.start()), max(ev_fin, m.end())
+            if nombre != "docentes":
+                ev_ini, ev_fin = min(ev_ini, m.start()), max(ev_fin, m.end())
+            else:
+                mm = patron.search(plano)
+                if mm:
+                    ev_ini, ev_fin = min(ev_ini, mm.start()), max(ev_fin, mm.end())
     if not hallados:
         return None
+    if hallados == ["docentes"] and not _RE_DIRIGIDA_A_DOCENTES.search(plano_sin_cargos):
+        return None
+    if set(hallados) == {"pregrado", "posgrado", "docentes"}:
+        valor = "todos"
+    else:
+        valor = ";".join(hallados)
     ini = max(0, ev_ini - 40)
-    return Hallazgo(";".join(hallados), _recorte(completo, ini, min(len(completo), ev_fin + 20)), "nivel")
+    return Hallazgo(valor, _recorte(completo, ini, min(len(completo), ev_fin + 20)), "nivel")
 
 
 _RE_TODOS = re.compile(
@@ -385,13 +412,28 @@ _TIPOS = {
 }
 
 
+# Cosas que parecen oportunidades pero, según el etiquetado de entrenamiento, son `otro`.
+_RE_OTRO_TIPO = re.compile(
+    r"\b(?:charlas?|webinar|conversatorio|conferencia|doble\s+titulacion|creditos?\s+condonables?|extension\s+solidaria)\b"
+)
+
+
 def extraer_tipo_oportunidad(asunto: str, texto: str) -> Optional[Hallazgo]:
+    """Tipo de oportunidad. Conservador (salió de los errores de entrenamiento):
+
+    - asunto con charla/webinar/doble titulación/créditos condonables => `otro`;
+    - un tipo solo por el cuerpo necesita al menos 2 menciones; si no, se abstiene.
+    """
     a, cuerpo = _plano(asunto or ""), _plano((texto or "")[:600])
+    m_otro = _RE_OTRO_TIPO.search(a)
+    if m_otro:
+        return Hallazgo("otro", _recorte(asunto, max(0, m_otro.start() - 20), m_otro.end() + 20), "tipo_otro")
     puntos = {}
     for tipo, patron in _TIPOS.items():
-        p = 3 * len(patron.findall(a)) + len(patron.findall(cuerpo))
-        if p:
-            puntos[tipo] = p
+        en_asunto, en_cuerpo = len(patron.findall(a)), len(patron.findall(cuerpo))
+        if not en_asunto and en_cuerpo < 2:
+            continue
+        puntos[tipo] = 3 * en_asunto + en_cuerpo
     if not puntos:
         return None
     orden = sorted(puntos.items(), key=lambda kv: -kv[1])
@@ -572,6 +614,31 @@ def evaluar_extraccion(extraidos: pd.DataFrame, etiquetas: pd.DataFrame, campos:
     return {"por_campo": pd.DataFrame(filas), "fecha_por_formato": por_formato, "comparacion": cmp}
 
 
+def listar_errores(cmp: pd.DataFrame, corpus: pd.DataFrame, campos: Iterable[str], maximo: int = 30) -> str:
+    """Casos con valor extraído distinto del real (error seguro) o con valor extraído donde no hay (falso positivo)."""
+    asunto = corpus.astype({"id": str}).set_index("id")["asunto"] if "asunto" in corpus.columns else {}
+    out = []
+    for campo in campos:
+        if f"pred_{campo}" not in cmp.columns:
+            out.append(f"{campo}: campo desconocido")
+            continue
+        pred, real = cmp[f"pred_{campo}"], cmp[f"real_{campo}"]
+        err = cmp[(pred != "") & (real != "") & (pred != real)]
+        fp = cmp[(pred != "") & (real == "")]
+        out.append(f"{campo}: {len(err)} errores seguros, {len(fp)} falsos positivos")
+        for nombre, g in (("  error seguro (extraído | real | formato | asunto)", err), ("  falso positivo (extraído | formato | asunto)", fp)):
+            if g.empty:
+                continue
+            out.append(nombre)
+            for i, r in list(g.iterrows())[:maximo]:
+                a = str(asunto.get(i, ""))[:60] if len(asunto) else ""
+                if nombre.startswith("  error"):
+                    out.append(f"    {i}: {r[f'pred_{campo}']!r} | {r[f'real_{campo}']!r} | {r['formato']} | {a}")
+                else:
+                    out.append(f"    {i}: {r[f'pred_{campo}']!r} | {r['formato']} | {a}")
+    return "\n".join(out)
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     from pathlib import Path
 
@@ -586,6 +653,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     p.add_argument("--fecha-respaldo", default=config.FECHA_REFERENCIA_DEMO.isoformat())
     p.add_argument("--incluir-prueba", action="store_true",
                    help="Medir también en la partición de prueba. Hacerlo UNA vez, al final.")
+    p.add_argument("--errores", nargs="*", metavar="CAMPO",
+                   help="Lista los casos en que el extractor se equivoca con seguridad (o inventa) en esos campos.")
     a = p.parse_args(argv)
 
     corpus = pd.read_csv(a.corpus, dtype=str, keep_default_na=False)
@@ -612,6 +681,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     if len(res["fecha_por_formato"]):
         print("\nfecha_cierre por formato:")
         print(res["fecha_por_formato"][["formato", "n_con_valor", "exactas", "errores_seguros", "abstenciones"]].to_string(index=False))
+    if a.errores:
+        print("\n" + listar_errores(res["comparacion"], corpus, a.errores))
 
 
 if __name__ == "__main__":

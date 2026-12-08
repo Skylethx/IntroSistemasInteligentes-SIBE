@@ -287,6 +287,25 @@ def _regla_sede(perfil, conv) -> Optional[Razon]:
     return Razon("sede", FALLA, f"Se dirige a la sede {lista}: no se cumple.", f"perfil: {mio}")
 
 
+_SI = {"si", "true", "1", "verdadero", "yes"}
+_NO = {"no", "false", "0", "falso"}
+
+
+def _regla_practicas(perfil, conv) -> Optional[Razon]:
+    """Una pasantía es una práctica: pide estar avalado para prácticas (regla de dominio, no siempre escrita en el texto).
+
+    Se agregó tras revisar los desacuerdos de entrenamiento (perfiles sintéticos sin aval). Si el perfil no trae el dato, es desconocido.
+    """
+    if normalizar(conv.get("tipo_oportunidad")) != "pasantia":
+        return None
+    aval = normalizar(perfil.get("avalado_practicas"))
+    if aval in _SI:
+        return Razon("practicas", OK, "Es una pasantía y pide estar avalado para prácticas: se cumple.", f"perfil: avalado={aval}")
+    if aval in _NO:
+        return Razon("practicas", FALLA, "Es una pasantía y pide estar avalado para prácticas: no se cumple.", f"perfil: avalado={aval}")
+    return Razon("practicas", DESCONOCIDO, "Es una pasantía y pide estar avalado para prácticas; falta el dato del perfil.")
+
+
 REGLAS: tuple[Callable[[Any, Any], Optional[Razon]], ...] = (
     _regla_sede,
     _regla_nivel,
@@ -294,6 +313,7 @@ REGLAS: tuple[Callable[[Any, Any], Optional[Razon]], ...] = (
     _regla_avance,
     _regla_papa,
     _regla_semestre,
+    _regla_practicas,
 )
 
 

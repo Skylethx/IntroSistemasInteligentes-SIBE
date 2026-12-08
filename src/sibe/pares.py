@@ -291,14 +291,24 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--fecha-respaldo", default=config.FECHA_REFERENCIA_DEMO.isoformat())
     p.add_argument("--sin-campos-etiquetados", action="store_true",
                    help="No llenar campos con las etiquetas (usar solo lo que trae el corpus)")
+    p.add_argument("--campos", choices=["etiquetados", "extraidos", "ninguno"], default="etiquetados",
+                   help="De dónde salen los campos de las correos: etiquetas humanas (mide solo las reglas), "
+                        "extraídos por código (mide de extremo a extremo) o ninguno.")
+    p.add_argument("--extraidos", default="data/processed/extraidos.csv")
     a = p.parse_args(argv)
 
     corpus = pd.read_csv(a.corpus, dtype=str, keep_default_na=False)
-    if not a.sin_campos_etiquetados:
+    origen = "ninguno" if a.sin_campos_etiquetados else a.campos
+    if origen == "etiquetados":
         campos, problemas = cargar_campos(a.etiquetas)
         if problemas:
             raise SystemExit("Problemas en las etiquetas de campos:\n  " + "\n  ".join(problemas))
         corpus = aplicar_campos(corpus, campos)
+    elif origen == "extraidos":
+        if not Path(a.extraidos).exists():
+            raise SystemExit(f"No existe {a.extraidos}. Corre `python -m sibe.extract` primero.")
+        corpus = aplicar_campos(corpus, pd.read_csv(a.extraidos, dtype=str, keep_default_na=False))
+    print(f"[INFO] Campos de las convocatorias: {origen}")
 
     archivos = sorted(Path(a.perfiles).glob("*.csv"))
     if not archivos:

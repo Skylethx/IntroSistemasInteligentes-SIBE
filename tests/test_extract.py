@@ -278,3 +278,49 @@ def test_main_mide_solo_entrenamiento_por_defecto(tmp_path, capsys):
 )
 def test_fecha_casos_realistas(texto, esperado):
     assert cierre(texto) == esperado
+
+
+def test_listar_errores_separa_error_seguro_y_falso_positivo():
+    from sibe.extract import listar_errores
+
+    cmp = pd.DataFrame({"pred_nivel": ["posgrado", "pregrado", "", "pregrado"], "real_nivel": ["pregrado", "pregrado", "pregrado", ""],
+                        "formato": ["prosa", "prosa", "prosa", "estructurado"]}, index=["a", "b", "c", "d"])
+    corpus = pd.DataFrame({"id": ["a", "b", "c", "d"], "asunto": ["A", "B", "C", "D"]})
+    txt = listar_errores(cmp, corpus, ["nivel", "papa"])
+    assert "nivel: 1 errores seguros, 1 falsos positivos" in txt and "a: 'posgrado' | 'pregrado'" in txt and "d: 'pregrado'" in txt
+    assert "papa: campo desconocido" in txt and "b:" not in txt and "c:" not in txt
+
+
+def test_nivel_auxiliares_docentes_no_es_docente():
+    from sibe.extract import extraer_nivel
+
+    h = extraer_nivel("Convocatorias abiertas | Becas Auxiliares Docentes 2026-2", "Dirigida a estudiantes de posgrado.")
+    assert h is not None and h.valor == "posgrado"
+    assert extraer_nivel("Becas asistentes docentes", "Para estudiantes de maestría") .valor == "posgrado"
+
+
+def test_nivel_docentes_solo_con_frase_de_destinatario():
+    from sibe.extract import extraer_nivel
+
+    assert extraer_nivel("Concurso profesoral", "¿Quieres ser profesor de la UNAL? Conoce el concurso.") is None
+    assert extraer_nivel("Convocatoria Editorial", "Dirigidas a docentes de planta.").valor == "docentes"
+    assert extraer_nivel("Convocatoria", "Se invita a profesores de planta y ocasionales").valor == "docentes"
+
+
+def test_nivel_los_tres_juntos_es_todos():
+    from sibe.extract import extraer_nivel
+
+    h = extraer_nivel("Representantes", "Postúlate como representante estudiantil de pregrado o posgrado, docente o del personal administrativo; los docentes también")
+    assert h.valor == "todos"
+    assert extraer_nivel("Admisión", "Para pregrado y posgrado").valor == "pregrado;posgrado"
+    assert extraer_nivel("Nada", "Sin niveles") is None
+
+
+def test_tipo_otro_por_asunto_y_cuerpo_necesita_dos_menciones():
+    from sibe.extract import extraer_tipo_oportunidad as t
+
+    assert t("Charla virtual sobre movilidad", "").valor == "otro"
+    assert t("Doble titulación con universidad X", "movilidad").valor == "otro"
+    assert t("Convocatoria", "Hay una beca para ti.") is None
+    assert t("Convocatoria", "beca de apoyo; la beca cubre matrícula").valor == "beca_credito"
+    assert t("Pasantías 2027", "").valor == "pasantia"
