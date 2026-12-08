@@ -28,7 +28,7 @@ MODELO_LLM = "claude-haiku-5-5"
 MODELO_LLM_COMPARACION = "claude-sonnet-5-5"
 VERSION_PROMPT = "explicacion-v1"  # sube el número cada vez que cambie el texto del prompt
 TEMPERATURA_LLM = 0.0
-MAX_TOKENS_LLM = 300
+MAX_TOKENS_LLM = 1024  # con 300 el JSON salía cortado o vacío (json_invalido en 37/40)
 
 # --- Umbrales provisionales (se fijan ANTES de ver la prueba) ------------------------
 RECALL_OBJETIVO_DETECTOR = 0.90

@@ -262,3 +262,26 @@ def test_main_generar_sin_llm_y_fidelidad(tmp_path):
     pred = pd.read_csv(salida, dtype=str, keep_default_na=False)
     assert len(pred) == 1 and pred.loc[0, "origen"] == "plantilla" and "Cumples" in pred.loc[0, "explicacion"]
     main(["--fidelidad", "--salida", str(salida)])
+
+
+def test_respuesta_cortada_por_max_tokens_cae_a_plantilla_y_no_se_guarda_en_cache():
+    from types import SimpleNamespace as NS
+
+    from sibe import explain
+
+    class Cliente:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                return NS(content=[NS(type="text", text='{"explicacion": "Cumples')], stop_reason="max_tokens")
+
+    e = explain.generar_explicacion(evidencia(), Cliente(), "m", explain.config.VERSION_PROMPT)
+    assert e.origen == "plantilla_por_fidelidad" and e.problemas == ("json_truncado",)
+
+
+def test_citar_la_seccion_reglas_es_valido_pero_un_campo_inventado_no():
+    from sibe.explain import verificar_fidelidad
+
+    ev = evidencia()
+    assert verificar_fidelidad("Cumples lo que se verificó.", ["reglas"], ev) == []
+    assert verificar_fidelidad("Cumples.", ["salario"], ev) == ["campo_citado_inexistente:salario"]

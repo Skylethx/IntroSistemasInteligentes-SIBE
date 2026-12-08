@@ -264,3 +264,21 @@ def test_pasantia_exige_aval_de_practicas():
     assert evaluar_elegibilidad({"avalado_practicas": "no"}, {"tipo_oportunidad": "auxiliar", "requisitos_en_cuerpo": "si"}).estado == "cumple"
     # el detalle (que puede ir al LLM) no lleva datos del perfil
     assert "avalado=" not in sin.razones[0].detalle
+
+
+def test_sede_compatible_sola_no_basta_para_cumplir():
+    conv = dict(asunto="Sede Bogotá: convocatoria", texto_limpio="Sede Bogotá. Convocatoria docente.", requisitos_en_cuerpo="")
+    res = evaluar_elegibilidad(PERFILES["S1"], conv)  # S1 es de Bogotá
+    assert res.estado == NO_SE_SABE
+
+
+def test_sede_otra_sigue_siendo_no_cumple_y_con_requisitos_cumple():
+    conv = dict(asunto="Sede Bogotá: convocatoria", texto_limpio="Sede Bogotá. Convocatoria.", requisitos_en_cuerpo="si")
+    assert evaluar_elegibilidad(PERFILES["S7"], conv).estado == NO_CUMPLE
+    assert evaluar_elegibilidad(PERFILES["S1"], conv).estado == CUMPLE
+
+
+def test_ultimos_semestres_incluye_faltar_tres():
+    conv = dict(asunto="Pasantías", texto_limpio="", semestre="últimos semestres", requisitos_en_cuerpo="si")
+    assert evaluar_elegibilidad(dict(PERFILES["S1"], semestres_para_graduarse="3"), conv).estado == CUMPLE
+    assert evaluar_elegibilidad(dict(PERFILES["S1"], semestres_para_graduarse="4"), conv).estado == NO_CUMPLE

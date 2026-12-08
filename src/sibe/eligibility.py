@@ -30,7 +30,7 @@ CUMPLE, NO_CUMPLE, NO_SE_SABE = "cumple", "no_cumple", "no_se_sabe"
 OK, FALLA, DESCONOCIDO = "ok", "falla", "desconocido"
 
 # «Últimos semestres» se interpreta como: faltan 2 semestres o menos.
-SEMESTRES_ULTIMOS = 2
+SEMESTRES_ULTIMOS = 3  # «últimos semestres» = faltan 3 o menos (con 2, un perfil de 7.º de 10 quedaba fuera)
 # Un texto de programas con más palabras que esto por elemento es prosa, no lista.
 MAX_PALABRAS_ITEM_PROGRAMA = 8
 # Cuántos caracteres del texto se miran para detectar la sede.
@@ -337,7 +337,8 @@ def evaluar_elegibilidad(perfil, conv) -> Elegibilidad:
             Razon("requisitos", DESCONOCIDO, "Los requisitos completos están en un enlace, no en el texto.")
         )
         return Elegibilidad(NO_SE_SABE, razones)
-    if not razones:
+    # Que la sede sea compatible no dice nada de los requisitos: sin otra razón, no hay evidencia de que se cumplan.
+    if not [r for r in razones if r.campo != "sede"]:
         if requisitos == "si":
             razones.append(Razon("requisitos", OK, "El texto no exige requisitos específicos."))
             return Elegibilidad(CUMPLE, razones)

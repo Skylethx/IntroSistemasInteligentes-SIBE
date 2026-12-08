@@ -99,7 +99,8 @@ def construir_evidencia(conv, res: Elegibilidad, fecha_referencia: date) -> dict
 
 
 def _campos_permitidos(ev: dict) -> set[str]:
-    return set(ev["convocatoria"]) | {r["campo"] for r in ev["reglas"]} | {"estado", "fragmento"}
+    # También las secciones de la evidencia: citar «reglas» o «convocatoria» es citar algo que existe.
+    return set(ev["convocatoria"]) | {r["campo"] for r in ev["reglas"]} | {"estado", "fragmento", "reglas", "convocatoria"}
 
 
 # --------------------------------------------------------------------------
@@ -260,14 +261,15 @@ def generar_explicacion(
 
     prompt = obtener_prompt(version)
     try:
-        resp = cliente.messages.create(
-            model=modelo,
-            max_tokens=config.MAX_TOKENS_LLM,
-            temperature=config.TEMPERATURA_LLM,
-            system=prompt.SISTEMA,
-            messages=_mensajes(prompt, ev),
-        )
+        args = dict(model=modelo, max_tokens=config.MAX_TOKENS_LLM, system=prompt.SISTEMA, messages=_mensajes(prompt, ev))
+        try:
+            resp = cliente.messages.create(temperature=config.TEMPERATURA_LLM, **args)
+        except TypeError:  # algunos modelos/SDK ya no aceptan `temperature`
+            resp = cliente.messages.create(**args)
         texto = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", "") == "text")
+        if getattr(resp, "stop_reason", "") == "max_tokens":
+            return Explicacion(plantilla, "plantilla_por_fidelidad", explicacion_llm=texto[:500], problemas=("json_truncado",),
+                               modelo_llm=modelo, version_prompt=version)
     except Exception as e:  # red, clave, límite de uso, parámetro no soportado…
         return Explicacion(plantilla, "plantilla_por_error", problemas=(f"api:{type(e).__name__}: {str(e)[:120]}",),
                            modelo_llm=modelo, version_prompt=version)
@@ -357,7 +359,8 @@ def explicar_pares(
         e = cache.get(clave) if cliente is not None else None
         if e is None:
             e = generar_explicacion(ev, cliente, modelo, version)
-            if cliente is not None and e.origen != "plantilla_por_error":  # no se guardan los fallos de red
+            # No se guardan los fallos de red ni las respuestas cortadas o ilegibles: se reintentan.
+            if cliente is not None and e.origen != "plantilla_por_error" and not {"json_invalido", "json_truncado"} & set(e.problemas):
                 cache.put(clave, e)
         filas.append({
             "perfil_id": pid, "id": cid, "elegibilidad_pred": res.estado,

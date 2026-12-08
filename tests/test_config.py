@@ -12,7 +12,7 @@ def test_modelo_llm_es_cadena_exacta_sin_alias():
 
 def test_version_de_prompt_y_parametros_de_reproducibilidad():
     assert config.VERSION_PROMPT
-    assert config.TEMPERATURA_LLM == 0.0 and config.MAX_TOKENS_LLM <= 400
+    assert config.TEMPERATURA_LLM == 0.0 and config.MAX_TOKENS_LLM <= 2000
     assert isinstance(config.SEMILLA, int)
 
 
