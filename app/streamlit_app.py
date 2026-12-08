@@ -15,8 +15,8 @@ from sibe import ui  # noqa: E402
 RUTA = Path(os.environ.get("SIBE_PREDICCIONES", "results/predicciones.csv"))
 COLOR = {ui.CUMPLE: "green", ui.NO_SE_SABE: "orange", ui.NO_CUMPLE: "red"}
 
-st.set_page_config(page_title="SIBE", page_icon="🎓", layout="centered")
-st.title("🎓 SIBE")
+st.set_page_config(page_title="SIBE", page_icon=":D", layout="centered")
+st.title("SIBE")
 st.caption("Sistema Inteligente de Becas Estudiantiles · convocatorias de la UNAL para tu perfil")
 
 if not RUTA.exists():

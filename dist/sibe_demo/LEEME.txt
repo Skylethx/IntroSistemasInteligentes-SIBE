@@ -1,0 +1,11 @@
+SIBE - demo portable
+
+Requisito: Python 3.10 o superior.
+
+Windows: doble clic en iniciar_demo.bat (o ejecutarlo desde PowerShell).
+Linux/macOS: bash iniciar_demo.sh
+
+La primera vez instala streamlit y pandas (si existe la carpeta wheels, lo hace sin internet).
+Luego abre http://localhost:8501. Para detener: Ctrl+C en la ventana de comandos.
+
+La app lee solo results/predicciones.csv: no necesita internet ni clave de API.
